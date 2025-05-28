@@ -29,6 +29,8 @@ const App = () => {
         setIsLoading(false);
     }, []);
 
+    console.log('App.jsx authenticated = ', isAuthenticated);
+    console.log('App.jsx userRole = ', userRole);
     const ProtectedRoute = ({ children, allowedRoles }) => {
         if (isLoading) {
             return (

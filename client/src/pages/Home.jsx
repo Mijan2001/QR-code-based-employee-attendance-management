@@ -5,6 +5,7 @@ import Header from '../components/Header';
 import Footer from '../components/Footer';
 
 const URL = import.meta.env.VITE_API_URL;
+console.log('home.jsx url = ', URL);
 
 const Home = () => {
     const navigate = useNavigate();

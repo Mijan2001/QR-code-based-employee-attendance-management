@@ -9,7 +9,7 @@ import Footer from '../components/Footer';
 
 const URL = import.meta.env.VITE_API_URL;
 // const URL = 'https://employee-attendance3.onrender.com';
-
+console.log('login.jsx url  == ', URL);
 const Login = () => {
     const navigate = useNavigate();
     const [isLoading, setIsLoading] = useState(false);
@@ -30,7 +30,7 @@ const Login = () => {
                     const response = await axios.get(
                         `${URL}/api/auth/check-registration/${formData.employeeId.trim()}`
                     );
-
+                    console.log('login.jsx response : ', response.json());
                     setIsRegistered(response.data.isRegistered);
                     setIsAdmin(response.data.isAdmin);
                 } catch (error) {
@@ -42,6 +42,10 @@ const Login = () => {
         const timeoutId = setTimeout(checkRegistration, 500);
         return () => clearTimeout(timeoutId);
     }, [formData.employeeId]);
+
+    console.log('login.jsx isRegistered = ', isRegistered);
+    console.log('login.jsx isAdmin = ', isAdmin);
+    console.log('login.jsx employeeData = ', employeeData);
 
     const handleChange = e => {
         setFormData({

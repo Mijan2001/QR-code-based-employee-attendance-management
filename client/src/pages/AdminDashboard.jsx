@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import moment from 'moment';
+import Footer from './../components/Footer';
 import {
     BarChart,
     Bar,
@@ -14,7 +15,6 @@ import {
 import Header from '../components/Header';
 
 const URL = import.meta.env.VITE_API_URL;
-import Footer from './../components/Footer';
 
 console.log('url : ', URL);
 
