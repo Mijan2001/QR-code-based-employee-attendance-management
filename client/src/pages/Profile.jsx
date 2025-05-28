@@ -13,9 +13,28 @@ import { toast } from 'react-toastify';
 import { useNavigate } from 'react-router-dom';
 import moment from 'moment';
 
-const URL = import.meta.env.VITE_API_URL;
+// Create axios instance with default config
+const api = axios.create({
+    baseURL: 'https://att-emp.onrender.com',
+    // baseURL: 'http://localhost:5000',
+    headers: {
+        'Content-Type': 'application/json'
+    }
+});
 
-console.log('url : ', URL);
+// Add request interceptor to add token to requests
+api.interceptors.request.use(
+    config => {
+        const token = sessionStorage.getItem('token');
+        if (token) {
+            config.headers.Authorization = `Bearer ${token}`;
+        }
+        return config;
+    },
+    error => {
+        return Promise.reject(error);
+    }
+);
 
 const Profile = () => {
     const [employee, setEmployee] = useState(null);
@@ -25,7 +44,7 @@ const Profile = () => {
     const navigate = useNavigate();
 
     useEffect(() => {
-        const token = localStorage.getItem('token');
+        const token = sessionStorage.getItem('token');
         if (!token) {
             navigate('/login');
             return;
@@ -35,15 +54,15 @@ const Profile = () => {
 
     const fetchEmployeeData = async () => {
         try {
-            const user = JSON.parse(localStorage.getItem('user'));
+            const user = JSON.parse(sessionStorage.getItem('user'));
             if (!user) {
                 toast.error('Please login first');
                 navigate('/login');
                 return;
             }
 
-            const response = await axios.get(
-                `${URL}/api/attendance/employee/${user.employeeId}`
+            const response = await api.get(
+                `/api/attendance/employee/${user.employeeId}`
             );
 
             if (response.data.success) {
@@ -69,8 +88,8 @@ const Profile = () => {
         } catch (error) {
             console.error('Error fetching employee data:', error);
             if (error.response?.status === 401) {
-                localStorage.removeItem('token');
-                localStorage.removeItem('user');
+                sessionStorage.removeItem('token');
+                sessionStorage.removeItem('user');
                 toast.error('Session expired. Please login again.');
                 navigate('/login');
             } else {
@@ -117,121 +136,56 @@ const Profile = () => {
         .reduce((sum, day) => sum + (day.hours || 0), 0);
 
     return (
-        <div className="min-h-screen bg-gray-100 py-8">
-            <div className="max-w-7xl mx-auto px-4">
-                {/* Employee Details */}
-                <div className="bg-white rounded-lg shadow-lg p-6 mb-8">
+        <div className="min-h-screen bg-gray-100 p-4">
+            <div className="max-w-4xl mx-auto">
+                <div className="bg-white rounded-lg shadow-md p-6 mb-6">
                     <h1 className="text-2xl font-bold text-gray-800 mb-4">
-                        Employee Details
+                        Employee Profile
                     </h1>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <p className="text-sm text-gray-600">Name</p>
-                            <p className="text-lg font-semibold">
-                                {employee.name}
-                            </p>
+                            <p className="text-gray-600">Name</p>
+                            <p className="font-semibold">{employee.name}</p>
                         </div>
                         <div>
-                            <p className="text-sm text-gray-600">Employee ID</p>
-                            <p className="text-lg font-semibold">
+                            <p className="text-gray-600">Employee ID</p>
+                            <p className="font-semibold">
                                 {employee.employeeId}
                             </p>
                         </div>
                         <div>
-                            <p className="text-sm text-gray-600">Email</p>
-                            <p className="text-lg font-semibold">
-                                {employee.email}
+                            <p className="text-gray-600">Email</p>
+                            <p className="font-semibold">{employee.email}</p>
+                        </div>
+                        <div>
+                            <p className="text-gray-600">
+                                Total Hours (Last 13 Days)
+                            </p>
+                            <p className="font-semibold">
+                                {totalHours.toFixed(2)} hours
                             </p>
                         </div>
                     </div>
                 </div>
 
-                {/* Working Hours Chart */}
-                <div className="bg-white rounded-lg shadow-lg p-6 mb-8">
-                    <h2 className="text-xl font-bold text-gray-800 mb-6">
-                        Working Hours (Last 14 Days)
+                <div className="bg-white rounded-lg shadow-md p-6">
+                    <h2 className="text-xl font-bold text-gray-800 mb-4">
+                        Attendance History
                     </h2>
-                    <div className="h-[400px]">
+                    <div className="h-80">
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={chartData}>
                                 <CartesianGrid strokeDasharray="3 3" />
                                 <XAxis dataKey="date" />
-                                <YAxis
-                                    label={{
-                                        value: 'Hours',
-                                        angle: -90,
-                                        position: 'insideLeft'
-                                    }}
-                                />
+                                <YAxis />
                                 <Tooltip />
-                                <Bar dataKey="hours" fill="#3B82F6" />
+                                <Bar
+                                    dataKey="hours"
+                                    fill="#3B82F6"
+                                    name="Hours"
+                                />
                             </BarChart>
                         </ResponsiveContainer>
-                    </div>
-                </div>
-
-                {/* Attendance Table */}
-                <div className="bg-white rounded-lg shadow-lg p-6">
-                    <h2 className="text-xl font-bold text-gray-800 mb-6">
-                        Attendance Records
-                    </h2>
-                    <div className="overflow-x-auto">
-                        <table className="min-w-full">
-                            <thead>
-                                <tr className="bg-gray-50">
-                                    <th className="py-3 px-4 text-left text-sm font-semibold text-gray-600">
-                                        Date
-                                    </th>
-                                    <th className="py-3 px-4 text-left text-sm font-semibold text-gray-600">
-                                        Check In
-                                    </th>
-                                    <th className="py-3 px-4 text-left text-sm font-semibold text-gray-600">
-                                        Check Out
-                                    </th>
-                                    <th className="py-3 px-4 text-left text-sm font-semibold text-gray-600">
-                                        Hours
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-200">
-                                {dailyAttendance.map((day, index) => (
-                                    <tr
-                                        key={index}
-                                        className="hover:bg-gray-50"
-                                    >
-                                        <td className="py-3 px-4 text-sm text-gray-900">
-                                            {moment(day.date).format(
-                                                'YYYY-MM-DD'
-                                            )}
-                                        </td>
-                                        <td className="py-3 px-4 text-sm text-gray-900">
-                                            {day.checkIn || '-'}
-                                        </td>
-                                        <td className="py-3 px-4 text-sm text-gray-900">
-                                            {day.checkOut || '-'}
-                                        </td>
-                                        <td className="py-3 px-4 text-sm text-gray-900">
-                                            {day.hours
-                                                ? `${day.hours.toFixed(2)}h`
-                                                : '-'}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                            <tfoot>
-                                <tr className="bg-gray-50">
-                                    <td
-                                        colSpan="3"
-                                        className="py-3 px-4 text-right text-sm font-semibold text-gray-600"
-                                    >
-                                        Total Hours (Last 13 Days):
-                                    </td>
-                                    <td className="py-3 px-4 text-sm font-semibold text-gray-900">
-                                        {totalHours.toFixed(2)}h
-                                    </td>
-                                </tr>
-                            </tfoot>
-                        </table>
                     </div>
                 </div>
             </div>

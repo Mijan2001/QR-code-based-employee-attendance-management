@@ -6,7 +6,14 @@ import 'react-toastify/dist/ReactToastify.css';
 import Footer from '../components/Footer';
 import Header from '../components/Header';
 
-const URL = import.meta.env.VITE_API_URL;
+// Create axios instance with default config
+const api = axios.create({
+    baseURL: 'https://att-emp.onrender.com',
+    // baseURL: 'http://localhost:5000',
+    headers: {
+        'Content-Type': 'application/json'
+    }
+});
 
 const Register = () => {
     const navigate = useNavigate();
@@ -76,7 +83,7 @@ const Register = () => {
                 data.address = formData.address.trim();
             }
 
-            const response = await axios.post(`${URL}${endpoint}`, data);
+            const response = await api.post(endpoint, data);
 
             if (response.data.success) {
                 toast.success('Registration successful!');

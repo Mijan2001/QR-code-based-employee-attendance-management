@@ -9,7 +9,31 @@ import Footer from '../components/Footer';
 
 // const URL = import.meta.env.VITE_API_URL;
 const URL = 'https://att-emp.onrender.com';
+// const URL = 'http://localhost:5000';
 console.log('login.jsx url  == ', URL);
+
+// Create axios instance with default config
+const api = axios.create({
+    baseURL: URL,
+    headers: {
+        'Content-Type': 'application/json'
+    }
+});
+
+// Add request interceptor to add token to requests
+api.interceptors.request.use(
+    config => {
+        const token = sessionStorage.getItem('token');
+        if (token) {
+            config.headers.Authorization = `Bearer ${token}`;
+        }
+        return config;
+    },
+    error => {
+        return Promise.reject(error);
+    }
+);
+
 const Login = () => {
     const navigate = useNavigate();
     const [isLoading, setIsLoading] = useState(false);
@@ -27,10 +51,10 @@ const Login = () => {
         const checkRegistration = async () => {
             if (formData.employeeId.trim()) {
                 try {
-                    const response = await axios.get(
-                        `${URL}/api/auth/check-registration/${formData.employeeId.trim()}`
+                    const response = await api.get(
+                        `/api/auth/check-registration/${formData.employeeId.trim()}`
                     );
-                    console.log('login.jsx response : ', response.json());
+                    // console.log('login.jsx response : ', response.json());
                     setIsRegistered(response.data.isRegistered);
                     setIsAdmin(response.data.isAdmin);
                 } catch (error) {
@@ -56,8 +80,8 @@ const Login = () => {
 
     const fetchEmployeeData = async employeeId => {
         try {
-            const response = await axios.get(
-                `${URL}/api/attendance/employee/${employeeId}`
+            const response = await api.get(
+                `/api/attendance/employee/${employeeId}`
             );
             if (response.data.success) {
                 setEmployeeData(response.data.data);
@@ -77,14 +101,17 @@ const Login = () => {
 
         setIsLoading(true);
         try {
-            const response = await axios.post(`${URL}/api/auth/login/admin`, {
+            const response = await api.post('/api/auth/login/admin', {
                 employeeId: formData.employeeId.trim()
             });
             console.log('Login.jsx check admin : ', response);
 
             if (response.data.success) {
-                localStorage.setItem('token', response.data.token);
-                localStorage.setItem(
+                // Store token in sessionStorage instead of localStorage
+                sessionStorage.setItem('token', response.data.token);
+
+                // Store user data in sessionStorage
+                sessionStorage.setItem(
                     'user',
                     JSON.stringify({
                         name: response.data.admin.name,
@@ -115,22 +142,19 @@ const Login = () => {
 
         setIsLoading(true);
         try {
-            const response = await axios.post(
-                `${URL}/api/attendance/check-in`,
-                {
-                    name: formData.name,
-                    employeeId: formData.employeeId.trim()
-                }
-            );
+            const response = await api.post('/api/attendance/check-in', {
+                name: formData.name,
+                employeeId: formData.employeeId.trim()
+            });
 
             console.log('login.jsx response : ', response);
 
             if (response.data.success) {
-                localStorage.setItem(
-                    'token',
-                    response.data.token || 'dummy-token'
-                );
-                localStorage.setItem(
+                // Store token in sessionStorage
+                sessionStorage.setItem('token', response.data.token);
+
+                // Store user data in sessionStorage
+                sessionStorage.setItem(
                     'user',
                     JSON.stringify({
                         name: formData.name,
@@ -162,20 +186,17 @@ const Login = () => {
 
         setIsLoading(true);
         try {
-            const response = await axios.post(
-                `${URL}/api/attendance/check-out`,
-                {
-                    name: formData.name,
-                    employeeId: formData.employeeId.trim()
-                }
-            );
+            const response = await api.post('/api/attendance/check-out', {
+                name: formData.name,
+                employeeId: formData.employeeId.trim()
+            });
 
             if (response.data.success) {
-                localStorage.setItem(
-                    'token',
-                    response.data.token || 'dummy-token'
-                );
-                localStorage.setItem(
+                // Store token in sessionStorage
+                sessionStorage.setItem('token', response.data.token);
+
+                // Store user data in sessionStorage
+                sessionStorage.setItem(
                     'user',
                     JSON.stringify({
                         name: formData.name,
