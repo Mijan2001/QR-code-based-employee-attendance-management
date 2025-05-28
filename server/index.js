@@ -14,7 +14,7 @@ const app = express();
 // Middleware
 app.use(
     cors({
-        origin: 'https://employee-attendance3.vercel.app',
+        origin: 'https://att-emp-cr78.vercel.app',
         credentials: true
     })
 );
