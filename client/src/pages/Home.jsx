@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 
-const URL = import.meta.env.VITE_API_URL;
+const URL = 'https://att-emp-cr78.vercel.app';
 // const URL = 'http://localhost:5000';
 console.log('home.jsx url = ', URL);
 
