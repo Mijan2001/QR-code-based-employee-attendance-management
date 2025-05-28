@@ -7,8 +7,8 @@ import moment from 'moment';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 
-// const URL = import.meta.env.VITE_API_URL;
-const URL = 'https://att-emp.onrender.com';
+const URL = import.meta.env.VITE_API_URL;
+// const URL = 'https://att-emp.onrender.com';
 // const URL = 'http://localhost:5000';
 console.log('login.jsx url  == ', URL);
 
@@ -110,25 +110,33 @@ const Login = () => {
                 // Store token in sessionStorage instead of localStorage
                 sessionStorage.setItem('token', response.data.token);
 
-                // Store user data in sessionStorage
+                // Store user data in sessionStorage with isAdmin status
                 sessionStorage.setItem(
                     'user',
                     JSON.stringify({
                         name: response.data.admin.name,
                         employeeId: response.data.admin.employeeId,
-                        role: 'admin'
+                        role: 'admin',
+                        isAdmin: true
                     })
                 );
 
                 toast.success('Admin Login successful!');
-                navigate('/admin-dashboard');
+                // Force a page reload to ensure proper state update
+                window.location.href = '/admin-dashboard';
             }
         } catch (error) {
             console.error('Admin login error:', error);
-            toast.error(
-                error.response?.data?.message ||
-                    'Login failed. Please try again.'
-            );
+            if (error.response?.status === 403) {
+                toast.error(
+                    'Admin access not verified. Please contact administrator.'
+                );
+            } else {
+                toast.error(
+                    error.response?.data?.message ||
+                        'Login failed. Please try again.'
+                );
+            }
         } finally {
             setIsLoading(false);
         }
@@ -165,6 +173,10 @@ const Login = () => {
 
                 toast.success('Check-in successful!');
                 await fetchEmployeeData(formData.employeeId.trim());
+                setFormData({
+                    name: '',
+                    employeeId: ''
+                });
                 setShowDialog(true);
             }
         } catch (error) {
@@ -207,6 +219,10 @@ const Login = () => {
 
                 toast.success('Check-out successful!');
                 await fetchEmployeeData(formData.employeeId.trim());
+                setFormData({
+                    name: '',
+                    employeeId: ''
+                });
                 setShowDialog(true);
             }
         } catch (error) {

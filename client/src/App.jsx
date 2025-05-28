@@ -14,11 +14,11 @@ import Register from './pages/Register';
 import AdminDashboard from './pages/AdminDashboard';
 import LoginAdmin from './pages/LoginAdmin';
 import axios from 'axios';
-
+const URL = import.meta.env.VITE_API_URL;
 // Create axios instance with default config
 const api = axios.create({
-    baseURL: 'https://att-emp.onrender.com',
-    // baseURL: 'http://localhost:5000',
+    // baseURL: 'https://att-emp.onrender.com',
+    baseURL: URL,
     headers: {
         'Content-Type': 'application/json'
     }
@@ -53,6 +53,7 @@ const App = () => {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [userRole, setUserRole] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [isRegistered, setIsRegistered] = useState(false);
 
     useEffect(() => {
         const checkAuth = async () => {
@@ -66,6 +67,7 @@ const App = () => {
                     if (response.data.success) {
                         setIsAuthenticated(true);
                         setUserRole(user.role);
+                        setIsRegistered(true);
                     } else {
                         // Clear invalid session
                         sessionStorage.removeItem('token');
@@ -74,6 +76,7 @@ const App = () => {
                         setUserRole(null);
                     }
                 } catch (error) {
+                    console.log(error);
                     // Clear invalid session
                     sessionStorage.removeItem('token');
                     sessionStorage.removeItem('user');
@@ -107,6 +110,23 @@ const App = () => {
         return children;
     };
 
+    const PublicRoute = ({ children }) => {
+        if (isLoading) {
+            return (
+                <div className="flex items-center justify-center min-h-screen">
+                    <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+                </div>
+            );
+        }
+
+        // If user is already registered, redirect to login
+        if (isRegistered) {
+            return <Navigate to="/login" replace />;
+        }
+
+        return children;
+    };
+
     if (isLoading) {
         return (
             <div className="flex items-center justify-center min-h-screen">
@@ -130,6 +150,8 @@ const App = () => {
                     <Routes>
                         {/* Public routes */}
                         <Route path="/" element={<Home />} />
+
+                        {/* Login route */}
                         <Route
                             path="/login"
                             element={
@@ -138,7 +160,7 @@ const App = () => {
                                         to={
                                             userRole === 'admin'
                                                 ? '/admin-dashboard'
-                                                : '/login'
+                                                : '/'
                                         }
                                         replace
                                     />
@@ -147,14 +169,14 @@ const App = () => {
                                 )
                             }
                         />
+
+                        {/* Register route - only accessible if not registered */}
                         <Route
                             path="/register"
                             element={
-                                isAuthenticated ? (
-                                    <Navigate to="/login" replace />
-                                ) : (
+                                <PublicRoute>
                                     <Register />
-                                )
+                                </PublicRoute>
                             }
                         />
 

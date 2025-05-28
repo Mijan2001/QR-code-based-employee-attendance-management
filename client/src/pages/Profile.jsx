@@ -12,11 +12,11 @@ import {
 import { toast } from 'react-toastify';
 import { useNavigate } from 'react-router-dom';
 import moment from 'moment';
-
+const URL = import.meta.env.VITE_API_URL;
 // Create axios instance with default config
 const api = axios.create({
-    baseURL: 'https://att-emp.onrender.com',
-    // baseURL: 'http://localhost:5000',
+    // baseURL: 'https://att-emp.onrender.com',
+    baseURL: URL,
     headers: {
         'Content-Type': 'application/json'
     }

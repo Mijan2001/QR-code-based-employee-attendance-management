@@ -14,8 +14,8 @@ const adminSchema = new mongoose.Schema(
             trim: true
         },
         isAdmin: {
-            type: String,
-            default: true
+            type: Boolean,
+            default: false
         },
         email: {
             type: String,

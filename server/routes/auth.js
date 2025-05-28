@@ -189,6 +189,15 @@ router.post('/login/admin', async (req, res) => {
             });
         }
 
+        // Check if admin is verified
+        if (!admin.isAdmin) {
+            return res.status(403).json({
+                success: false,
+                message:
+                    'Admin access not verified. Please contact administrator.'
+            });
+        }
+
         const token = jwt.sign(
             { id: admin._id, role: 'admin' },
             process.env.JWT_SECRET,
@@ -203,7 +212,8 @@ router.post('/login/admin', async (req, res) => {
                 id: admin._id,
                 name: admin.name,
                 employeeId: admin.employeeId,
-                email: admin.email
+                email: admin.email,
+                isAdmin: admin.isAdmin
             }
         });
     } catch (error) {
@@ -252,6 +262,88 @@ router.get('/check-registration/:employeeId', async (req, res) => {
         res.status(500).json({
             success: false,
             message: 'Error checking registration status'
+        });
+    }
+});
+
+// Verify Token
+router.get('/verify-token', async (req, res) => {
+    try {
+        const token = req.headers.authorization?.split(' ')[1];
+
+        if (!token) {
+            return res.status(401).json({
+                success: false,
+                message: 'No token provided'
+            });
+        }
+
+        // Verify token
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+        // Check if user exists based on role
+        if (decoded.role === 'admin') {
+            const admin = await Admin.findById(decoded.id);
+            if (!admin) {
+                return res.status(404).json({
+                    success: false,
+                    message: 'Admin not found'
+                });
+            }
+            // Check if admin is verified
+            if (!admin.isAdmin) {
+                return res.status(403).json({
+                    success: false,
+                    message: 'Admin access not verified'
+                });
+            }
+            return res.json({
+                success: true,
+                user: {
+                    id: admin._id,
+                    name: admin.name,
+                    employeeId: admin.employeeId,
+                    email: admin.email,
+                    role: 'admin',
+                    isAdmin: admin.isAdmin
+                }
+            });
+        } else {
+            const employee = await Employee.findById(decoded.id);
+            if (!employee) {
+                return res.status(404).json({
+                    success: false,
+                    message: 'Employee not found'
+                });
+            }
+            return res.json({
+                success: true,
+                user: {
+                    id: employee._id,
+                    name: employee.name,
+                    employeeId: employee.employeeId,
+                    email: employee.email,
+                    role: 'employee'
+                }
+            });
+        }
+    } catch (error) {
+        console.error('Token verification error:', error);
+        if (error.name === 'JsonWebTokenError') {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid token'
+            });
+        }
+        if (error.name === 'TokenExpiredError') {
+            return res.status(401).json({
+                success: false,
+                message: 'Token expired'
+            });
+        }
+        res.status(500).json({
+            success: false,
+            message: 'Error verifying token'
         });
     }
 });
