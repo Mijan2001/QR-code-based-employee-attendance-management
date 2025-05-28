@@ -1,0 +1,259 @@
+const express = require('express');
+const router = express.Router();
+const Employee = require('../models/Employee');
+const Admin = require('../models/Admin');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+
+// Register Employee
+router.post('/register/employee', async (req, res) => {
+    try {
+        const { name, employeeId, email } = req.body;
+
+        // Validate required fields
+        if (!name || !employeeId || !email) {
+            return res.status(400).json({
+                success: false,
+                message: 'Please provide all required fields'
+            });
+        }
+
+        // Validate email format
+        const emailRegex = /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/;
+        if (!emailRegex.test(email)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Please provide a valid email address'
+            });
+        }
+
+        // Check if employee already exists
+        const existingEmployee = await Employee.findOne({
+            $or: [{ employeeId }, { email: email.toLowerCase() }]
+        });
+
+        if (existingEmployee) {
+            return res.status(400).json({
+                success: false,
+                message: 'Employee ID or email already registered'
+            });
+        }
+
+        // Create new employee
+        const employee = new Employee({
+            name: name.trim(),
+            employeeId: employeeId.trim(),
+            email: email.toLowerCase().trim(),
+            attendance: []
+        });
+
+        await employee.save();
+
+        res.status(201).json({
+            success: true,
+            message: 'Employee registered successfully'
+        });
+    } catch (error) {
+        console.error('Employee registration error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error registering employee'
+        });
+    }
+});
+
+// Register Admin
+router.post('/register/admin', async (req, res) => {
+    try {
+        const { name, employeeId, email, address } = req.body;
+
+        // Validate required fields
+        if (!name || !employeeId || !email || !address) {
+            return res.status(400).json({
+                success: false,
+                message: 'Please provide all required fields'
+            });
+        }
+
+        // Validate email format
+        const emailRegex = /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/;
+        if (!emailRegex.test(email)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Please provide a valid email address'
+            });
+        }
+
+        // Check if admin already exists
+        const existingAdmin = await Admin.findOne({
+            $or: [{ employeeId }, { email: email.toLowerCase() }]
+        });
+
+        if (existingAdmin) {
+            return res.status(400).json({
+                success: false,
+                message: 'Employee ID or email already registered'
+            });
+        }
+
+        // Create new admin
+        const admin = new Admin({
+            name: name.trim(),
+            employeeId: employeeId.trim(),
+            email: email.toLowerCase().trim(),
+            address: address.trim()
+        });
+
+        await admin.save();
+
+        res.status(201).json({
+            success: true,
+            message: 'Admin registered successfully'
+        });
+    } catch (error) {
+        console.error('Admin registration error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error registering admin'
+        });
+    }
+});
+
+// Login Employee
+router.post('/login/employee', async (req, res) => {
+    try {
+        const { name, employeeId } = req.body;
+
+        if (!name || !employeeId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Please provide both name and employee ID'
+            });
+        }
+
+        const employee = await Employee.findOne({
+            name: name.trim(),
+            employeeId: employeeId.trim()
+        });
+
+        if (!employee) {
+            return res.status(404).json({
+                success: false,
+                message: 'Employee not found'
+            });
+        }
+
+        const token = jwt.sign(
+            { id: employee._id, role: 'employee' },
+            process.env.JWT_SECRET,
+            { expiresIn: '1d' }
+        );
+
+        res.json({
+            success: true,
+            message: 'Login successful',
+            token,
+            employee: {
+                name: employee.name,
+                employeeId: employee.employeeId,
+                email: employee.email
+            }
+        });
+    } catch (error) {
+        console.error('Employee login error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error logging in'
+        });
+    }
+});
+
+// Login Admin
+router.post('/login/admin', async (req, res) => {
+    try {
+        const { employeeId } = req.body;
+
+        if (!employeeId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Please provide employee ID'
+            });
+        }
+
+        const admin = await Admin.findOne({ employeeId: employeeId.trim() });
+
+        if (!admin) {
+            return res.status(404).json({
+                success: false,
+                message: 'Admin not found'
+            });
+        }
+
+        const token = jwt.sign(
+            { id: admin._id, role: 'admin' },
+            process.env.JWT_SECRET,
+            { expiresIn: '1d' }
+        );
+
+        res.json({
+            success: true,
+            message: 'Login successful',
+            token,
+            admin: {
+                id: admin._id,
+                name: admin.name,
+                employeeId: admin.employeeId,
+                email: admin.email
+            }
+        });
+    } catch (error) {
+        console.error('Admin login error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error logging in'
+        });
+    }
+});
+
+// Check Registration Status
+router.get('/check-registration/:employeeId', async (req, res) => {
+    try {
+        const { employeeId } = req.params;
+
+        // Check if employee exists
+        const employee = await Employee.findOne({ employeeId });
+        if (employee) {
+            return res.json({
+                success: true,
+                isRegistered: true,
+                message: 'Employee is registered'
+            });
+        }
+
+        // Check if admin exists
+        const admin = await Admin.findOne({ employeeId });
+        if (admin) {
+            return res.json({
+                success: true,
+                isRegistered: true,
+                isAdmin: true,
+                message: 'Admin is registered'
+            });
+        }
+
+        // If not found in either collection
+        return res.json({
+            success: true,
+            isRegistered: false,
+            message: 'User is not registered'
+        });
+    } catch (error) {
+        console.error('Registration Check Error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error checking registration status'
+        });
+    }
+});
+
+module.exports = router;
