@@ -3,7 +3,8 @@ import {
     BrowserRouter as Router,
     Routes,
     Route,
-    Navigate
+    Navigate,
+    useLocation
 } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import Navbar from './components/Navbar';
@@ -36,6 +37,17 @@ api.interceptors.request.use(
         return Promise.reject(error);
     }
 );
+
+// Scroll to top on route change
+const ScrollToTop = () => {
+    const { pathname } = useLocation();
+
+    useEffect(() => {
+        window.scrollTo(0, 0);
+    }, [pathname]);
+
+    return null;
+};
 
 const App = () => {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -104,62 +116,64 @@ const App = () => {
     }
 
     return (
-        <div>
-            <Router>
-                <div className="min-h-screen bg-gray-100">
-                    <Toaster position="top-center" />
-                    {isAuthenticated && (
-                        <Navbar
-                            isAuthenticated={isAuthenticated}
-                            userRole={userRole}
+        <Router>
+            <ScrollToTop />
+            <div className="min-h-screen bg-gray-100">
+                <Toaster position="top-center" />
+                {isAuthenticated && (
+                    <Navbar
+                        isAuthenticated={isAuthenticated}
+                        userRole={userRole}
+                    />
+                )}
+                <div className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+                    <Routes>
+                        {/* Public routes */}
+                        <Route path="/" element={<Home />} />
+                        <Route
+                            path="/login"
+                            element={
+                                isAuthenticated ? (
+                                    <Navigate
+                                        to={
+                                            userRole === 'admin'
+                                                ? '/admin-dashboard'
+                                                : '/login'
+                                        }
+                                        replace
+                                    />
+                                ) : (
+                                    <Login />
+                                )
+                            }
                         />
-                    )}
-                    <div className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
-                        <Routes>
-                            {/* Public routes */}
-                            <Route path="/" element={<Home />} />
-                            <Route
-                                path="/login"
-                                element={
-                                    isAuthenticated ? (
-                                        <Navigate
-                                            to={
-                                                userRole === 'admin'
-                                                    ? '/admin-dashboard'
-                                                    : '/login'
-                                            }
-                                            replace
-                                        />
-                                    ) : (
-                                        <Login />
-                                    )
-                                }
-                            />
-                            <Route
-                                path="/register"
-                                element={
-                                    isAuthenticated ? (
-                                        <Navigate to="/login" replace />
-                                    ) : (
-                                        <Register />
-                                    )
-                                }
-                            />
+                        <Route
+                            path="/register"
+                            element={
+                                isAuthenticated ? (
+                                    <Navigate to="/login" replace />
+                                ) : (
+                                    <Register />
+                                )
+                            }
+                        />
 
-                            {/* Protected routes */}
-                            <Route
-                                path="/admin-dashboard"
-                                element={
-                                    <ProtectedRoute allowedRoles={['admin']}>
-                                        <AdminDashboard />
-                                    </ProtectedRoute>
-                                }
-                            />
-                        </Routes>
-                    </div>
+                        {/* Protected routes */}
+                        <Route
+                            path="/admin-dashboard"
+                            element={
+                                <ProtectedRoute allowedRoles={['admin']}>
+                                    <AdminDashboard />
+                                </ProtectedRoute>
+                            }
+                        />
+
+                        {/* Catch all route - redirect to home */}
+                        <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
                 </div>
-            </Router>
-        </div>
+            </div>
+        </Router>
     );
 };
 
