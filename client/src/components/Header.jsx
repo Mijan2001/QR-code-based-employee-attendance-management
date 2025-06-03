@@ -2,7 +2,7 @@ import React from 'react';
 
 const Header = () => {
     return (
-        <header className="bg-white py-2 px-4 sticky top-0 z-50 shadow-sm">
+        <header className="bg-white py-2 px-4 z-50 shadow-sm">
             {/* Top Logo Section */}
             <div className="flex items-center justify-center">
                 <img

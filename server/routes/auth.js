@@ -4,6 +4,7 @@ const Employee = require('../models/Employee');
 const Admin = require('../models/Admin');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const moment = require('moment');
 
 // Register Employee
 router.post('/register/employee', async (req, res) => {
@@ -43,8 +44,7 @@ router.post('/register/employee', async (req, res) => {
         const employee = new Employee({
             name: name.trim(),
             employeeId: employeeId.trim(),
-            email: email.toLowerCase().trim(),
-            attendance: []
+            email: email.toLowerCase().trim()
         });
 
         await employee.save();
@@ -255,10 +255,10 @@ router.get('/check-registration/:employeeId', async (req, res) => {
         return res.json({
             success: true,
             isRegistered: false,
-            message: 'User is not registered'
+            message: 'Employee or Admin not registered'
         });
     } catch (error) {
-        console.error('Registration Check Error:', error);
+        console.error('Check registration error:', error);
         res.status(500).json({
             success: false,
             message: 'Error checking registration status'
@@ -344,6 +344,139 @@ router.get('/verify-token', async (req, res) => {
         res.status(500).json({
             success: false,
             message: 'Error verifying token'
+        });
+    }
+});
+
+// Employee Check-in
+router.post('/check-in', async (req, res) => {
+    try {
+        const { name, employeeId } = req.body;
+
+        if (!name || !employeeId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Name and employee ID are required'
+            });
+        }
+
+        const employee = await Employee.findOne({ employeeId, name });
+        if (!employee) {
+            return res.status(404).json({
+                success: false,
+                message: 'Employee not found'
+            });
+        }
+
+        const today = moment().format('YYYY-MM-DD');
+        let timesheet = employee.timesheets.find(ts => ts.date === today);
+
+        if (!timesheet) {
+            timesheet = {
+                date: today,
+                day: moment().format('ddd').toUpperCase(),
+                checkIn: [],
+                checkOut: [],
+                hours: 0,
+                weekend: '',
+                ph: '',
+                allow: 0,
+                pl: 0,
+                al: 0,
+                comments: ''
+            };
+            employee.timesheets.push(timesheet);
+        }
+
+        // Check if there's an open check-in
+        if (timesheet.checkIn.length > timesheet.checkOut.length) {
+            return res.status(400).json({
+                success: false,
+                message: 'Already checked in. Please check out first.'
+            });
+        }
+
+        timesheet.checkIn.push(moment().format('HH:mm:ss'));
+
+        await employee.save();
+
+        res.json({
+            success: true,
+            message: 'Check-in successful',
+            timesheet: timesheet
+        });
+    } catch (error) {
+        console.error('Check-in Error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error during check-in'
+        });
+    }
+});
+
+// Employee Check-out
+router.post('/check-out', async (req, res) => {
+    try {
+        const { name, employeeId } = req.body;
+
+        if (!name || !employeeId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Name and employee ID are required'
+            });
+        }
+
+        const employee = await Employee.findOne({ employeeId, name });
+        if (!employee) {
+            return res.status(404).json({
+                success: false,
+                message: 'Employee not found'
+            });
+        }
+
+        const today = moment().format('YYYY-MM-DD');
+        const timesheet = employee.timesheets.find(ts => ts.date === today);
+
+        if (
+            !timesheet ||
+            timesheet.checkIn.length === 0 ||
+            timesheet.checkIn.length <= timesheet.checkOut.length
+        ) {
+            return res.status(400).json({
+                success: false,
+                message:
+                    'No active check-in found for today or already checked out'
+            });
+        }
+
+        timesheet.checkOut.push(moment().format('HH:mm:ss'));
+
+        // Calculate total hours for the day
+        let totalHoursToday = 0;
+        for (let i = 0; i < timesheet.checkIn.length; i++) {
+            if (timesheet.checkOut[i]) {
+                const checkInTime = moment(timesheet.checkIn[i], 'HH:mm:ss');
+                const checkOutTime = moment(timesheet.checkOut[i], 'HH:mm:ss');
+                const duration = moment.duration(
+                    checkOutTime.diff(checkInTime)
+                );
+                totalHoursToday += duration.asHours();
+            }
+        }
+        timesheet.hours = parseFloat(totalHoursToday.toFixed(2));
+
+        await employee.save();
+
+        res.json({
+            success: true,
+            message: 'Check-out successful',
+            timesheet: timesheet
+        });
+    } catch (error) {
+        console.error('Check-out Error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error during check-out'
         });
     }
 });

@@ -14,6 +14,9 @@ import Register from './pages/Register';
 import AdminDashboard from './pages/AdminDashboard';
 import LoginAdmin from './pages/LoginAdmin';
 import axios from 'axios';
+
+import EmployeeData from './components/EmployeeData';
+import AdminPage from './pages/AdminPage';
 const URL = import.meta.env.VITE_API_URL;
 // Create axios instance with default config
 const api = axios.create({
@@ -149,10 +152,13 @@ const App = () => {
                 <div className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
                     <Routes>
                         {/* Public routes */}
-                        <Route path="/" element={<Home />} />
-
+                        {/* <Route path="/" element={<Home />} /> */}
+                        <Route path="/" element={<EmployeeData />} />
+                        <Route path="/admin" element={<AdminPage />} />
+                        <Route path="/login" element={<Login />} />
+                        <Route path="/register" element={<Register />} />
                         {/* Login route */}
-                        <Route
+                        {/* <Route
                             path="/login"
                             element={
                                 isAuthenticated ? (
@@ -178,8 +184,8 @@ const App = () => {
                                     <Register />
                                 </PublicRoute>
                             }
-                        />
-
+                        />{' '}
+                        */
                         {/* Protected routes */}
                         <Route
                             path="/admin-dashboard"
@@ -189,7 +195,6 @@ const App = () => {
                                 </ProtectedRoute>
                             }
                         />
-
                         {/* Catch all route - redirect to home */}
                         <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>

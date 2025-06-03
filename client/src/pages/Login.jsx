@@ -7,9 +7,9 @@ import moment from 'moment';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 
-const URL = import.meta.env.VITE_API_URL;
+// const URL = import.meta.env.VITE_API_URL;
 // const URL = 'https://att-emp.onrender.com';
-// const URL = 'http://localhost:5000';
+const URL = 'http://localhost:5000';
 console.log('login.jsx url  == ', URL);
 
 // Create axios instance with default config
@@ -45,7 +45,7 @@ const Login = () => {
     const [isAdmin, setIsAdmin] = useState(false);
     const [showDialog, setShowDialog] = useState(false);
     const [employeeData, setEmployeeData] = useState(null);
-    const [attendanceData, setAttendanceData] = useState([]);
+    const [isCheckedIn, setIsCheckedIn] = useState(false);
 
     useEffect(() => {
         const checkRegistration = async () => {
@@ -57,6 +57,11 @@ const Login = () => {
                     // console.log('login.jsx response : ', response.json());
                     setIsRegistered(response.data.isRegistered);
                     setIsAdmin(response.data.isAdmin);
+
+                    if (response.data.isRegistered && !response.data.isAdmin) {
+                        // Automatically fetch employee data if registered and not admin
+                        await fetchEmployeeData(formData.employeeId.trim());
+                    }
                 } catch (error) {
                     console.error('Registration check error:', error);
                 }
@@ -66,6 +71,41 @@ const Login = () => {
         const timeoutId = setTimeout(checkRegistration, 500);
         return () => clearTimeout(timeoutId);
     }, [formData.employeeId]);
+
+    useEffect(() => {
+        console.log('--- useEffect [employeeData] triggered ---');
+        console.log('Current employeeData:', employeeData);
+
+        if (employeeData && employeeData.timesheets) {
+            const today = moment().format('YYYY-MM-DD');
+            const todayTimesheet = employeeData.timesheets.find(
+                timesheet => timesheet.date === today
+            );
+
+            console.log("Today's timesheet:", todayTimesheet);
+
+            if (todayTimesheet) {
+                const hasActiveCheckIn =
+                    todayTimesheet.checkIn.length >
+                    todayTimesheet.checkOut.length;
+                setIsCheckedIn(hasActiveCheckIn);
+                console.log(
+                    `Check In Length: ${todayTimesheet.checkIn.length}, Check Out Length: ${todayTimesheet.checkOut.length}`
+                );
+                console.log('Is Checked In (calculated):', hasActiveCheckIn);
+            } else {
+                setIsCheckedIn(false);
+                console.log(
+                    'No timesheet found for today. Is Checked In: false'
+                );
+            }
+        } else {
+            setIsCheckedIn(false);
+            console.log(
+                'employeeData or timesheets are null/empty. Is Checked In: false'
+            );
+        }
+    }, [employeeData]);
 
     console.log('login.jsx isRegistered = ', isRegistered);
     console.log('login.jsx isAdmin = ', isAdmin);
@@ -85,7 +125,6 @@ const Login = () => {
             );
             if (response.data.success) {
                 setEmployeeData(response.data.data);
-                setAttendanceData(response.data.data.attendance);
             }
         } catch (error) {
             console.error('Error fetching employee data:', error);
@@ -107,10 +146,8 @@ const Login = () => {
             console.log('Login.jsx check admin : ', response);
 
             if (response.data.success) {
-                // Store token in sessionStorage instead of localStorage
                 sessionStorage.setItem('token', response.data.token);
 
-                // Store user data in sessionStorage with isAdmin status
                 sessionStorage.setItem(
                     'user',
                     JSON.stringify({
@@ -122,7 +159,6 @@ const Login = () => {
                 );
 
                 toast.success('Admin Login successful!');
-                // Force a page reload to ensure proper state update
                 window.location.href = '/admin-dashboard';
             }
         } catch (error) {
@@ -143,40 +179,23 @@ const Login = () => {
     };
 
     const handleCheckIn = async () => {
-        if (!formData.employeeId.trim()) {
-            toast.error('Please enter your Employee ID');
+        if (!formData.employeeId.trim() || !formData.name.trim()) {
+            toast.error('Please enter your Name and Employee ID');
             return;
         }
 
         setIsLoading(true);
         try {
-            const response = await api.post('/api/attendance/check-in', {
+            const response = await api.post('/api/auth/check-in', {
                 name: formData.name,
                 employeeId: formData.employeeId.trim()
             });
 
-            console.log('login.jsx response : ', response);
+            console.log('Check-in response : ', response);
 
             if (response.data.success) {
-                // Store token in sessionStorage
-                sessionStorage.setItem('token', response.data.token);
-
-                // Store user data in sessionStorage
-                sessionStorage.setItem(
-                    'user',
-                    JSON.stringify({
-                        name: formData.name,
-                        employeeId: formData.employeeId.trim(),
-                        role: 'employee'
-                    })
-                );
-
                 toast.success('Check-in successful!');
                 await fetchEmployeeData(formData.employeeId.trim());
-                setFormData({
-                    name: '',
-                    employeeId: ''
-                });
                 setShowDialog(true);
             }
         } catch (error) {
@@ -191,38 +210,23 @@ const Login = () => {
     };
 
     const handleCheckOut = async () => {
-        if (!formData.employeeId.trim()) {
-            toast.error('Please enter your Employee ID');
+        if (!formData.employeeId.trim() || !formData.name.trim()) {
+            toast.error('Please enter your Name and Employee ID');
             return;
         }
 
         setIsLoading(true);
         try {
-            const response = await api.post('/api/attendance/check-out', {
+            const response = await api.post('/api/auth/check-out', {
                 name: formData.name,
                 employeeId: formData.employeeId.trim()
             });
 
+            console.log('Check-out response : ', response);
+
             if (response.data.success) {
-                // Store token in sessionStorage
-                sessionStorage.setItem('token', response.data.token);
-
-                // Store user data in sessionStorage
-                sessionStorage.setItem(
-                    'user',
-                    JSON.stringify({
-                        name: formData.name,
-                        employeeId: formData.employeeId.trim(),
-                        role: 'employee'
-                    })
-                );
-
                 toast.success('Check-out successful!');
                 await fetchEmployeeData(formData.employeeId.trim());
-                setFormData({
-                    name: '',
-                    employeeId: ''
-                });
                 setShowDialog(true);
             }
         } catch (error) {
@@ -236,12 +240,16 @@ const Login = () => {
         }
     };
 
-    const calculateTotalHours = attendance => {
-        return attendance
-            .slice(-14)
+    const calculateTotalHours = () => {
+        if (!employeeData || !employeeData.timesheets) return '0.00';
+        return employeeData.timesheets
             .reduce((sum, day) => sum + (day.hours || 0), 0)
             .toFixed(2);
     };
+
+    const todayTimesheet = employeeData?.timesheets.find(ts =>
+        moment(ts.date).isSame(moment(), 'day')
+    );
 
     return (
         <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-2  sm:px-6 lg:px-8">
@@ -312,16 +320,24 @@ const Login = () => {
                                 <button
                                     type="button"
                                     onClick={handleCheckIn}
-                                    disabled={isLoading}
-                                    className="w-full bg-green-600 text-white py-2 rounded-md hover:bg-green-700 transition disabled:opacity-50"
+                                    disabled={isLoading || isCheckedIn}
+                                    className={`w-full bg-green-600 text-white py-2 rounded-md hover:bg-green-700 transition disabled:opacity-50 ${
+                                        isCheckedIn
+                                            ? 'bg-gray-400 cursor-not-allowed'
+                                            : ''
+                                    }`}
                                 >
                                     {isLoading ? 'Processing...' : 'Check In'}
                                 </button>
                                 <button
                                     type="button"
                                     onClick={handleCheckOut}
-                                    disabled={isLoading}
-                                    className="w-full bg-red-600 text-white py-2 rounded-md hover:bg-red-700 transition disabled:opacity-50"
+                                    disabled={isLoading || !isCheckedIn}
+                                    className={`w-full bg-red-600 text-white py-2 rounded-md hover:bg-red-700 transition disabled:opacity-50 ${
+                                        !isCheckedIn
+                                            ? 'bg-gray-400 cursor-not-allowed'
+                                            : ''
+                                    }`}
                                 >
                                     {isLoading ? 'Processing...' : 'Check Out'}
                                 </button>
@@ -338,107 +354,59 @@ const Login = () => {
                         Don't have an account?{' '}
                         <button
                             onClick={() => navigate('/register')}
-                            className="text-blue-600 font-semibold hover:underline"
+                            className="font-medium text-blue-600 hover:text-blue-500"
+                            type="button"
                         >
                             Register
                         </button>
                     </p>
-                </div>
 
-                {/* Attendance Dialog */}
-                {showDialog && employeeData && (
-                    <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center z-50 px-4">
-                        <div className="bg-white max-h-[90vh] overflow-y-auto w-full max-w-md p-5 rounded-lg shadow-xl space-y-4">
-                            <div className="flex justify-between items-center">
-                                <h3 className="text-lg font-semibold text-gray-800">
-                                    Attendance Info
-                                </h3>
-                                <button
-                                    onClick={() => setShowDialog(false)}
-                                    className="text-gray-500 hover:text-gray-700"
-                                >
-                                    ✕
-                                </button>
-                            </div>
-
-                            <div className="space-y-2 text-sm text-gray-700">
-                                <div className="grid grid-cols-2 gap-2">
-                                    <div>
-                                        <strong>Name:</strong>{' '}
-                                        {employeeData.name}
-                                    </div>
-                                    <div>
-                                        <strong>ID:</strong>{' '}
-                                        {employeeData.employeeId}
-                                    </div>
-                                    <div>
-                                        <strong>Email:</strong>{' '}
-                                        {employeeData.email}
-                                    </div>
-                                    <div>
-                                        <strong>Last 14 Days:</strong>{' '}
-                                        {calculateTotalHours(attendanceData)}{' '}
-                                        hours
-                                    </div>
+                    {showDialog && employeeData && (
+                        <div className="mt-6 bg-blue-50 p-4 rounded-md shadow-inner">
+                            <h3 className="text-lg font-semibold text-blue-800 mb-2">
+                                Attendance Summary for {employeeData.name}
+                            </h3>
+                            <p className="text-sm text-blue-700">
+                                Employee ID: {employeeData.employeeId}
+                            </p>
+                            {todayTimesheet && (
+                                <div className="mt-2 text-sm text-blue-700">
+                                    <p>Date: {todayTimesheet.date}</p>
+                                    {todayTimesheet.checkIn.map(
+                                        (checkInTime, index) => (
+                                            <p key={index}>
+                                                Check In: {checkInTime}
+                                                {todayTimesheet.checkOut[
+                                                    index
+                                                ] &&
+                                                    ` | Check Out: ${todayTimesheet.checkOut[index]}`}
+                                            </p>
+                                        )
+                                    )}
+                                    {todayTimesheet.hours > 0 && (
+                                        <p>
+                                            Total Hours for Today:{' '}
+                                            {todayTimesheet.hours}
+                                        </p>
+                                    )}
                                 </div>
-                            </div>
-
-                            <div>
-                                <h4 className="text-sm font-medium text-gray-800 mb-2">
-                                    Recent Attendance
-                                </h4>
-                                <div className="overflow-x-auto">
-                                    <table className="w-full text-xs border border-gray-200">
-                                        <thead className="bg-gray-100 text-gray-700">
-                                            <tr>
-                                                <th className="p-2">Date</th>
-                                                <th className="p-2">
-                                                    Check In
-                                                </th>
-                                                <th className="p-2">
-                                                    Check Out
-                                                </th>
-                                                <th className="p-2">Hours</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="bg-white divide-y text-center">
-                                            {attendanceData
-                                                .slice(-14)
-                                                .map((record, index) => (
-                                                    <tr key={index}>
-                                                        <td className="p-2">
-                                                            {moment(
-                                                                record.date
-                                                            ).format(
-                                                                'YYYY-MM-DD'
-                                                            )}
-                                                        </td>
-                                                        <td className="p-2">
-                                                            {record.checkIn ||
-                                                                '-'}
-                                                        </td>
-                                                        <td className="p-2">
-                                                            {record.checkOut ||
-                                                                '-'}
-                                                        </td>
-                                                        <td className="p-2">
-                                                            {record.hours
-                                                                ? `${record.hours.toFixed(
-                                                                      2
-                                                                  )}h`
-                                                                : '-'}
-                                                        </td>
-                                                    </tr>
-                                                ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
+                            )}
+                            <p className="text-sm text-blue-700 mt-2">
+                                Total hours (all timesheets):{' '}
+                                <span className="font-bold">
+                                    {calculateTotalHours()}
+                                </span>
+                            </p>
+                            <button
+                                onClick={() => setShowDialog(false)}
+                                className="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline"
+                            >
+                                Close
+                            </button>
                         </div>
-                    </div>
-                )}
+                    )}
+                </div>
             </div>
-
             <Footer />
         </div>
     );

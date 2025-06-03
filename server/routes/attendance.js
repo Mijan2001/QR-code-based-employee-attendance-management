@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const Employee = require('../models/Employee');
 const moment = require('moment');
+const mongoose = require('mongoose');
 
 // Handle check-in/check-out
 router.post('/', async (req, res) => {
@@ -183,82 +184,19 @@ router.get('/employee/:employeeId', async (req, res) => {
             });
         }
 
-        // Process attendance records
-        const attendance = employee.attendance
-            .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-            .slice(0, 14)
-            .map(record => ({
-                date: moment(record.timestamp).format('YYYY-MM-DD'),
-                checkIn:
-                    record.type === 'check-in'
-                        ? moment(record.timestamp).format('HH:mm:ss')
-                        : null,
-                checkOut:
-                    record.type === 'check-out'
-                        ? moment(record.timestamp).format('HH:mm:ss')
-                        : null,
-                hours: 0 // Will be calculated below
-            }));
-
-        // Calculate working hours for each day
-        const workingHours = {};
-        attendance.forEach(record => {
-            if (!workingHours[record.date]) {
-                workingHours[record.date] = {
-                    checkIn: null,
-                    checkOut: null,
-                    hours: 0
-                };
-            }
-            if (record.checkIn) {
-                workingHours[record.date].checkIn = record.checkIn;
-            }
-            if (record.checkOut) {
-                workingHours[record.date].checkOut = record.checkOut;
-            }
-        });
-
-        // Calculate hours for each day
-        Object.keys(workingHours).forEach(date => {
-            const { checkIn, checkOut } = workingHours[date];
-            if (checkIn && checkOut) {
-                const start = moment(
-                    `${date} ${checkIn}`,
-                    'YYYY-MM-DD HH:mm:ss'
-                );
-                const end = moment(
-                    `${date} ${checkOut}`,
-                    'YYYY-MM-DD HH:mm:ss'
-                );
-                workingHours[date].hours = end.diff(start, 'hours', true);
-            }
-        });
-
-        // Format final attendance data
-        const formattedAttendance = Object.entries(workingHours).map(
-            ([date, data]) => ({
-                date,
-                checkIn: data.checkIn,
-                checkOut: data.checkOut,
-                hours: data.hours
-            })
-        );
-
         res.json({
             success: true,
             data: {
                 name: employee.name,
                 employeeId: employee.employeeId,
-                email: employee.email,
-                mobileNumber: employee.mobileNumber || '',
-                attendance: formattedAttendance
+                timesheets: employee.timesheets // Now returning timesheets directly
             }
         });
     } catch (error) {
-        console.error('Get Attendance Error:', error);
+        console.error('Get Employee Attendance Error:', error);
         res.status(500).json({
             success: false,
-            message: 'Error fetching attendance data'
+            message: 'Error fetching attendance'
         });
     }
 });
@@ -269,79 +207,100 @@ router.get('/admin/all', async (req, res) => {
         const { startDate, endDate } = req.query;
         const employees = await Employee.find();
 
-        // Set default date range if not provided
         const end = endDate ? new Date(endDate) : new Date();
         const start = startDate
             ? new Date(startDate)
             : new Date(end.getTime() - 14 * 24 * 60 * 60 * 1000);
 
-        // Set time to start and end of day
         start.setHours(0, 0, 0, 0);
         end.setHours(23, 59, 59, 999);
 
-        // Create a map to store total hours per employee
         const totalHoursPerEmployee = [];
+        const totalWeekendHoursPerEmployee = [];
+        const totalPublicHolidayHoursPerEmployee = [];
+        const totalPersonalLeavePerEmployee = [];
+        const totalAnnualLeavePerEmployee = [];
 
         const attendanceData = await Promise.all(
             employees.map(async employee => {
-                const attendance = employee.attendance
-                    .filter(record => {
-                        const recordDate = new Date(record.timestamp);
-                        return recordDate >= start && recordDate <= end;
+                const timesheets = (employee.timesheets || [])
+                    .filter(timesheet => {
+                        const timesheetDate = new Date(timesheet.date);
+                        return timesheetDate >= start && timesheetDate <= end;
                     })
-                    .sort((a, b) => b.timestamp - a.timestamp);
+                    .sort((a, b) => new Date(b.date) - new Date(a.date));
 
-                const workingHours = {};
-                attendance.forEach(record => {
-                    const date = moment(record.timestamp).format('YYYY-MM-DD');
-                    if (!workingHours[date]) {
-                        workingHours[date] = {
-                            checkIn: null,
-                            checkOut: null,
-                            hours: 0
-                        };
-                    }
-                    if (record.type === 'check-in') {
-                        workingHours[date].checkIn = moment(
-                            record.timestamp
-                        ).format('HH:mm:ss');
-                    } else {
-                        workingHours[date].checkOut = moment(
-                            record.timestamp
-                        ).format('HH:mm:ss');
-                    }
-                });
+                let totalHours = timesheets.reduce(
+                    (sum, entry) => sum + (entry.hours || 0),
+                    0
+                );
+                totalHours = parseFloat(totalHours.toFixed(2));
 
-                Object.keys(workingHours).forEach(date => {
-                    const { checkIn, checkOut } = workingHours[date];
-                    if (checkIn && checkOut) {
-                        const start = moment(
-                            `${date} ${checkIn}`,
-                            'YYYY-MM-DD HH:mm:ss'
-                        );
-                        const end = moment(
-                            `${date} ${checkOut}`,
-                            'YYYY-MM-DD HH:mm:ss'
-                        );
-                        const hours = end.diff(start, 'hours', true);
-                        workingHours[date].hours = hours;
-                    }
-                });
-
-                const totalHours = Object.values(workingHours).reduce(
-                    (sum, day) => sum + day.hours,
+                let weekendHours = timesheets.reduce(
+                    (sum, entry) =>
+                        entry.weekend?.toLowerCase() === 'yes'
+                            ? sum + (entry.hours || 0)
+                            : sum,
+                    0
+                );
+                weekendHours = parseFloat(weekendHours.toFixed(2));
+                let publicHolidayHours = timesheets.reduce(
+                    (sum, entry) =>
+                        entry.day === 'SAT'
+                            ? sum +
+                              (entry.phCalculated
+                                  ? parseFloat(entry.phCalculated)
+                                  : entry.ph
+                                  ? parseFloat(entry.ph)
+                                  : 0)
+                            : sum,
+                    0
+                );
+                publicHolidayHours = parseFloat(publicHolidayHours.toFixed(2));
+                const totalPL = timesheets.reduce(
+                    (sum, entry) => sum + (entry.pl || 0),
+                    0
+                );
+                const totalAL = timesheets.reduce(
+                    (sum, entry) => sum + (entry.al || 0),
                     0
                 );
 
-                const presentDays = Object.values(workingHours).filter(
-                    day => day.checkIn && day.checkOut
+                const presentDays = timesheets.filter(
+                    timesheet => timesheet.checkIn && timesheet.checkOut
                 ).length;
 
-                // Add to total hours per employee array
+                // Push to summaries
                 totalHoursPerEmployee.push({
                     employeeId: employee.employeeId,
                     name: employee.name,
                     totalHours: parseFloat(totalHours.toFixed(2))
+                });
+
+                totalWeekendHoursPerEmployee.push({
+                    employeeId: employee.employeeId,
+                    name: employee.name,
+                    totalWeekendHours: parseFloat(weekendHours.toFixed(2))
+                });
+
+                totalPublicHolidayHoursPerEmployee.push({
+                    employeeId: employee.employeeId,
+                    name: employee.name,
+                    totalPublicHolidayHours: parseFloat(
+                        publicHolidayHours.toFixed(2)
+                    )
+                });
+
+                totalPersonalLeavePerEmployee.push({
+                    employeeId: employee.employeeId,
+                    name: employee.name,
+                    totalPersonalLeave: totalPL
+                });
+
+                totalAnnualLeavePerEmployee.push({
+                    employeeId: employee.employeeId,
+                    name: employee.name,
+                    totalAnnualLeave: totalAL
                 });
 
                 return {
@@ -349,15 +308,26 @@ router.get('/admin/all', async (req, res) => {
                     name: employee.name,
                     employeeId: employee.employeeId,
                     email: employee.email,
-                    attendance: Object.entries(workingHours).map(
-                        ([date, data]) => ({
-                            date,
-                            checkIn: data.checkIn,
-                            checkOut: data.checkOut,
-                            hours: data.hours
-                        })
-                    ),
+                    timesheets: timesheets.map(timesheet => ({
+                        date: timesheet.date,
+                        day: timesheet.day,
+                        checkIn: timesheet.checkIn,
+                        checkOut: timesheet.checkOut,
+                        hours: timesheet.hours,
+                        weekend: timesheet.weekend,
+                        ph: timesheet.ph,
+                        allow: timesheet.allow,
+                        pl: timesheet.pl,
+                        al: timesheet.al,
+                        comments: timesheet.comments,
+                        _id: timesheet?._id
+                    })),
+
                     totalHours,
+                    weekendHours,
+                    publicHolidayHours,
+                    totalPL,
+                    totalAL,
                     presentDays,
                     absentDays:
                         Math.ceil((end - start) / (1000 * 60 * 60 * 24)) -
@@ -376,7 +346,7 @@ router.get('/admin/all', async (req, res) => {
             0
         );
 
-        // Sort total hours per employee by hours (descending)
+        // Sort hours in descending order
         totalHoursPerEmployee.sort((a, b) => b.totalHours - a.totalHours);
 
         res.json({
@@ -390,7 +360,11 @@ router.get('/admin/all', async (req, res) => {
                     startDate: start.toISOString(),
                     endDate: end.toISOString()
                 },
-                totalHoursPerEmployee
+                totalHoursPerEmployee,
+                totalWeekendHoursPerEmployee,
+                totalPublicHolidayHoursPerEmployee,
+                totalPersonalLeavePerEmployee,
+                totalAnnualLeavePerEmployee
             }
         });
     } catch (error) {
@@ -403,100 +377,257 @@ router.get('/admin/all', async (req, res) => {
 });
 
 // Export attendance data to CSV
-router.get('/admin/export', async (req, res) => {
+router.get('/admin/export/:employeeId', async (req, res) => {
     try {
+        const { employeeId } = req.params;
         const { startDate, endDate } = req.query;
 
         // Set default date range if not provided
-        const end = endDate ? new Date(endDate) : new Date();
+        const end = endDate ? moment(endDate) : moment();
         const start = startDate
-            ? new Date(startDate)
-            : new Date(end.getTime() - 14 * 24 * 60 * 60 * 1000);
+            ? moment(startDate)
+            : moment(end).subtract(14, 'days');
 
         // Set time to start and end of day
-        start.setHours(0, 0, 0, 0);
-        end.setHours(23, 59, 59, 999);
+        start.startOf('day');
+        end.endOf('day');
 
-        const employees = await Employee.find();
-        const csvData = [];
+        const employee = await Employee.findById(employeeId);
 
-        // Add header row
-        csvData.push([
-            'Employee ID',
-            'Name',
-            'Email',
-            'Date',
-            'Check In',
-            'Check Out',
-            'Hours'
-        ]);
-
-        // Add data rows
-        for (const employee of employees) {
-            const attendance = employee.attendance
-                .filter(record => {
-                    const recordDate = new Date(record.timestamp);
-                    return recordDate >= start && recordDate <= end;
-                })
-                .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-
-            const workingHours = {};
-            attendance.forEach(record => {
-                const date = moment(record.timestamp).format('YYYY-MM-DD');
-                if (!workingHours[date]) {
-                    workingHours[date] = {
-                        checkIn: null,
-                        checkOut: null,
-                        hours: 0
-                    };
-                }
-                if (record.type === 'check-in') {
-                    workingHours[date].checkIn = moment(
-                        record.timestamp
-                    ).format('HH:mm:ss');
-                } else {
-                    workingHours[date].checkOut = moment(
-                        record.timestamp
-                    ).format('HH:mm:ss');
-                }
-            });
-
-            Object.keys(workingHours).forEach(date => {
-                const { checkIn, checkOut } = workingHours[date];
-                let hours = 0;
-                if (checkIn && checkOut) {
-                    const start = moment(
-                        `${date} ${checkIn}`,
-                        'YYYY-MM-DD HH:mm:ss'
-                    );
-                    const end = moment(
-                        `${date} ${checkOut}`,
-                        'YYYY-MM-DD HH:mm:ss'
-                    );
-                    hours = end.diff(start, 'hours', true);
-                }
-                csvData.push([
-                    employee.employeeId,
-                    employee.name,
-                    employee.email,
-                    date,
-                    checkIn || '-',
-                    checkOut || '-',
-                    hours.toFixed(2)
-                ]);
+        if (!employee) {
+            return res.status(404).json({
+                success: false,
+                message: 'Employee not found'
             });
         }
 
-        // Convert to CSV string
-        const csvString = csvData.map(row => row.join(',')).join('\n');
+        const csvData = [];
+
+        // Helper to convert HH:MM to decimal hours
+        const parseHours = timeStr => {
+            if (!timeStr) return 0;
+            const parts = timeStr.split(':');
+            if (parts.length === 2) {
+                return parseInt(parts[0]) + parseInt(parts[1]) / 60;
+            }
+            return parseFloat(timeStr) || 0;
+        };
+
+        // TOP HEADER SECTION
+        csvData.push([
+            'Biweekly Employee Timesheet',
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            ''
+        ]);
+        csvData.push([]); // Empty row for spacing
+        csvData.push([
+            `Name of Employee: ${employee.name}`,
+            '',
+            '',
+            '',
+            '',
+            '',
+            'Week Starts with, Monday:',
+            start.format('M/D/YYYY'),
+            `W${start.isoWeek()}`,
+            '',
+            '',
+            ''
+        ]);
+        csvData.push([
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            'Week Ends with, Sunday:',
+            end.format('M/D/YYYY'),
+            `W${end.isoWeek()}`,
+            '',
+            '',
+            ''
+        ]);
+        csvData.push([]); // Empty row for spacing
+
+        // TABLE HEADERS
+        csvData.push([
+            'DATE',
+            'DAY',
+            'START',
+            'Lunch',
+            'FINISH',
+            'HOURS',
+            "W'END",
+            'PH',
+            'ALLOW',
+            'PL',
+            'AL',
+            'COMMENTS'
+        ]);
+
+        // Generate all dates within the selected start and end date range
+        const allDatesInPeriod = [];
+        let currentDate = moment(start);
+        while (currentDate.isSameOrBefore(end, 'day')) {
+            allDatesInPeriod.push(currentDate.format('YYYY-MM-DD'));
+            currentDate.add(1, 'day');
+        }
+
+        // Create a map for quick lookup of existing timesheets
+        const existingTimesheetsMap = new Map();
+        (employee.timesheets || []).forEach(ts => {
+            existingTimesheetsMap.set(moment(ts.date).format('YYYY-MM-DD'), ts);
+        });
+
+        let totalTableHours = 0;
+        let totalTableWeekendHours = 0;
+        let totalTablePLDays = 0;
+
+        let totalNormalHours = 0;
+        let totalWeekendHoursForCalc = 0;
+        let totalPHHoursForCalc = 0;
+        let totalPLDaysForCalc = 0;
+        let totalALDaysForCalc = 0;
+        let totalAllowanceAmountForCalc = 0;
+
+        // Merge existing timesheets with all dates in the period
+        for (const date of allDatesInPeriod) {
+            const existing = existingTimesheetsMap.get(date);
+            const timesheet = existing || {
+                date: date,
+                day: moment(date).format('ddd').toUpperCase(),
+                checkIn: [],
+                checkOut: [],
+                hours: 0,
+                weekend: '',
+                ph: '',
+                allow: 0,
+                pl: 0,
+                al: 0,
+                comments: ''
+            };
+
+            const hours = parseFloat(timesheet.hours) || 0;
+            const weekendHours = parseHours(timesheet.weekend) || 0;
+            const phHours = parseHours(timesheet.ph) || 0;
+            const allowFlag = parseFloat(timesheet.allow) || 0; // Assuming 0 or 1 for flag
+            const plFlag = parseFloat(timesheet.pl) || 0; // Assuming 0 or 1 for flag
+            const alFlag = parseFloat(timesheet.al) || 0; // Assuming 0 or 1 for flag
+
+            totalTableHours += hours; // Sum for the table's TOTAL row
+            totalTableWeekendHours += weekendHours; // Sum for the table's TOTAL row
+            totalTablePLDays += plFlag; // Sum for the table's TOTAL row
+
+            // Calculations for Footer Totals
+            totalNormalHours += hours;
+            totalWeekendHoursForCalc += weekendHours; // Assuming these are raw hours from timesheet.weekend
+            totalPHHoursForCalc += phHours; // Assuming these are raw hours from timesheet.ph
+            totalPLDaysForCalc += plFlag;
+            totalALDaysForCalc += alFlag;
+            totalAllowanceAmountForCalc += allowFlag; // Summing up allowance flags/counts
+
+            csvData.push([
+                moment(timesheet.date).format('M/D/YY'), // Format date as in image
+                moment(timesheet.date).format('ddd').toUpperCase(), // Day as in image
+                Array.isArray(timesheet.checkIn) && timesheet.checkIn.length > 0
+                    ? timesheet.checkIn.join(', ')
+                    : '',
+                '4', // Static Lunch value as in EmployeeData.jsx
+                Array.isArray(timesheet.checkOut) &&
+                timesheet.checkOut.length > 0
+                    ? timesheet.checkOut.join(', ')
+                    : '',
+                hours.toFixed(2),
+                timesheet.weekend && typeof timesheet.weekend === 'string'
+                    ? timesheet.weekend
+                    : '',
+                timesheet.ph && typeof timesheet.ph === 'string'
+                    ? timesheet.ph
+                    : '',
+                allowFlag === 1 ? '1' : '0', // Show 1 or 0 based on flag
+                plFlag === 1 ? '1' : '0', // Show 1 or 0 based on flag
+                alFlag === 1 ? '1' : '0', // Show 1 or 0 based on flag
+                timesheet.comments || ''
+            ]);
+        }
+
+        // Append TOTAL row - matching EmployeeData.jsx image
+        csvData.push([
+            'TOTAL',
+            '',
+            '',
+            '',
+            '',
+            totalTableHours.toFixed(2),
+            totalTableWeekendHours.toFixed(2),
+            totalPHHoursForCalc.toFixed(2), // PH total from separate column
+            '',
+            totalTablePLDays.toFixed(2),
+            '',
+            '' // AL and Comments are blank in total row
+        ]);
+
+        // Blank row before footer totals
+        csvData.push([]);
+        csvData.push([]);
+
+        // Append Footer Totals - matching EmployeeData.jsx image
+        csvData.push(['Normal Hours (HOURS) :', totalNormalHours.toFixed(2)]);
+        csvData.push([
+            "Weekends (W'END)X 1.5 :",
+            totalWeekendHoursForCalc.toFixed(2)
+        ]);
+        csvData.push([
+            'Public Holidays (PH) X 2.5 :',
+            totalPHHoursForCalc.toFixed(2)
+        ]);
+        csvData.push(['Personal Leave (PL) :', totalPLDaysForCalc.toFixed(2)]);
+        csvData.push(['Annual Leave (AL) :', totalALDaysForCalc.toFixed(2)]);
+        csvData.push([
+            'Allowance (ALLOW) $16.00 :',
+            `$${(totalAllowanceAmountForCalc * 16.0).toFixed(2)}`
+        ]);
+
+        // Convert to CSV string, ensuring proper CSV escaping
+        const csvString = csvData
+            .map(row =>
+                row
+                    .map(cell => {
+                        const stringCell = String(cell);
+                        if (
+                            stringCell.includes(',') ||
+                            stringCell.includes('\n') ||
+                            stringCell.includes('"') ||
+                            stringCell.trim() === ''
+                        ) {
+                            return `"${stringCell.replace(/"/g, '""')}"`;
+                        }
+                        return stringCell;
+                    })
+                    .join(',')
+            )
+            .join('\n');
 
         // Set headers for CSV download
         res.setHeader('Content-Type', 'text/csv');
         res.setHeader(
             'Content-Disposition',
-            `attachment; filename=attendance_${moment(start).format(
+            `attachment; filename=${employee.name.replace(
+                / /g,
+                '_'
+            )}_attendance_${start.format('YYYY-MM-DD')}_to_${end.format(
                 'YYYY-MM-DD'
-            )}_to_${moment(end).format('YYYY-MM-DD')}.csv`
+            )}.csv`
         );
 
         res.send(csvString);
@@ -508,5 +639,128 @@ router.get('/admin/export', async (req, res) => {
         });
     }
 });
+
+// Update a timesheet entry
+router.put('/employee/:employeeId/timesheet/:timesheetId', async (req, res) => {
+    try {
+        const { employeeId, timesheetId } = req.params;
+        const updateData = req.body;
+
+        console.log(
+            'Received update request for:',
+            'Employee ID:',
+            employeeId,
+            'Timesheet ID:',
+            timesheetId,
+            'Update Data:',
+            updateData
+        );
+        // Validate timesheetId as a valid ObjectId
+        if (!mongoose.Types.ObjectId.isValid(timesheetId)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid Timesheet ID format.'
+            });
+        }
+
+        // Verify employee exists
+        const employeeCheck = await Employee.findOne({ _id: employeeId });
+        if (!employeeCheck) {
+            console.log('Employee not found during pre-check:', employeeId);
+            return res.status(404).json({
+                success: false,
+                message:
+                    'Employee not found before attempting timesheet update.'
+            });
+        }
+
+        // Verify timesheet exists within the employee
+        const timesheetExists = employeeCheck.timesheets.id(timesheetId);
+        if (!timesheetExists) {
+            console.log(
+                'Timesheet not found for employee:',
+                employeeId,
+                'Timesheet ID:',
+                timesheetId
+            );
+            return res.status(404).json({
+                success: false,
+                message: 'Timesheet entry not found for this employee.'
+            });
+        }
+
+        const employee = await Employee.findOneAndUpdate(
+            { _id: employeeId, 'timesheets._id': timesheetId },
+            { $set: { 'timesheets.$': updateData } },
+            { new: true, runValidators: true }
+        );
+
+        console.log(
+            'Result of findOneAndUpdate (employee variable):',
+            employee
+        );
+
+        if (!employee) {
+            return res.status(404).json({
+                success: false,
+                message: 'Employee or timesheet entry not found'
+            });
+        }
+
+        res.json({
+            success: true,
+            message: 'Timesheet entry updated successfully',
+            data: employee.timesheets.id(timesheetId)
+        });
+    } catch (error) {
+        console.error('Update Timesheet Entry Error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error updating timesheet entry'
+        });
+    }
+});
+
+// Delete a timesheet entry
+router.delete(
+    '/employee/:employeeId/timesheet/:timesheetId',
+    async (req, res) => {
+        try {
+            const { employeeId, timesheetId } = req.params;
+
+            // Validate timesheetId as a valid ObjectId
+            if (!mongoose.Types.ObjectId.isValid(timesheetId)) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Invalid Timesheet ID format.'
+                });
+            }
+
+            const employee = await Employee.findOneAndUpdate(
+                { employeeId },
+                { $pull: { timesheets: { _id: timesheetId } } },
+                { new: true }
+            );
+
+            if (!employee) {
+                return res.status(404).json({
+                    success: false,
+                    message: 'Employee or timesheet entry not found'
+                });
+            }
+
+            res.json({
+                success: true,
+                message: 'Timesheet entry deleted successfully'
+            });
+        } catch (error) {
+            console.error('Delete Timesheet Entry Error:', error);
+            res.status(500).json({
+                success: false,
+                message: 'Error deleting timesheet entry'
+            });
+        }
+    }
+);
 
 module.exports = router;
