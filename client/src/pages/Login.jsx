@@ -159,7 +159,7 @@ const Login = () => {
                 );
 
                 toast.success('Admin Login successful!');
-                window.location.href = '/admin-dashboard';
+                window.location.href = '/admin-page';
             }
         } catch (error) {
             console.error('Admin login error:', error);
