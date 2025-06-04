@@ -1,6 +1,8 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { FaUserCog, FaHome, FaUser, FaSignOutAlt } from 'react-icons/fa';
+import { ToastContainer, toast } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 
 const Navbar = ({ isAuthenticated, userRole }) => {
     const navigate = useNavigate();
@@ -8,7 +10,8 @@ const Navbar = ({ isAuthenticated, userRole }) => {
     const handleLogout = () => {
         sessionStorage.removeItem('token');
         sessionStorage.removeItem('user');
-        navigate('/login');
+        toast.success('Logged out successfully!');
+        navigate('/');
     };
 
     if (!isAuthenticated) return null;
@@ -28,7 +31,7 @@ const Navbar = ({ isAuthenticated, userRole }) => {
                     <div className="flex items-center space-x-4">
                         {userRole === 'admin' ? (
                             <Link
-                                to="/admin-dashboard"
+                                to="/admin-page"
                                 className="flex items-center px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50"
                             >
                                 <FaUserCog className="mr-2" />
@@ -62,6 +65,7 @@ const Navbar = ({ isAuthenticated, userRole }) => {
                     </div>
                 </div>
             </div>
+            <ToastContainer />
         </nav>
     );
 };
