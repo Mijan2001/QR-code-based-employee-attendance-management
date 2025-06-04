@@ -6,13 +6,14 @@ import {
     Navigate,
     useLocation
 } from 'react-router-dom';
-import { Toaster } from 'react-hot-toast';
+import { Toaster, toast } from 'react-hot-toast';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import AdminDashboard from './pages/AdminDashboard';
 import LoginAdmin from './pages/LoginAdmin';
+import QrLoginValidate from './pages/QrLoginValidate';
 import axios from 'axios';
 
 import EmployeeData from './components/EmployeeData';
@@ -152,13 +153,11 @@ const App = () => {
                 <div className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
                     <Routes>
                         {/* Public routes */}
-                        {/* <Route path="/" element={<Home />} /> */}
-                        <Route path="/" element={<EmployeeData />} />
-                        <Route path="/admin" element={<AdminPage />} />
-                        <Route path="/login" element={<Login />} />
-                        <Route path="/register" element={<Register />} />
-                        {/* Login route */}
-                        {/* <Route
+                        <Route path="/" element={<Home />} />
+                        {/* QR login validation route */}
+                        {/* <Route path="/login" element={<Login />} /> */}
+                        {/* Login route - protected to be accessed only via QR validation */}
+                        <Route
                             path="/login"
                             element={
                                 isAuthenticated ? (
@@ -171,11 +170,22 @@ const App = () => {
                                         replace
                                     />
                                 ) : (
-                                    <Login />
+                                    (() => {
+                                        const fromQR =
+                                            sessionStorage.getItem('fromQR');
+                                        if (fromQR === 'true') {
+                                            sessionStorage.removeItem('fromQR'); // Clear flag after use
+                                            return <Login />;
+                                        } else {
+                                            toast.error(
+                                                'Please scan the QR code to access the login page.'
+                                            );
+                                            return <Navigate to="/" replace />;
+                                        }
+                                    })()
                                 )
                             }
                         />
-
                         {/* Register route - only accessible if not registered */}
                         <Route
                             path="/register"
@@ -184,8 +194,24 @@ const App = () => {
                                     <Register />
                                 </PublicRoute>
                             }
-                        />{' '}
-                        */
+                        />
+                        {/* Existing EmployeeData and AdminPage routes - ensure they are protected if needed */}
+                        <Route
+                            path="/employee-data"
+                            element={
+                                <ProtectedRoute>
+                                    <EmployeeData />
+                                </ProtectedRoute>
+                            }
+                        />
+                        <Route
+                            path="/admin-page"
+                            element={
+                                <ProtectedRoute allowedRoles={['admin']}>
+                                    <AdminPage />
+                                </ProtectedRoute>
+                            }
+                        />
                         {/* Protected routes */}
                         <Route
                             path="/admin-dashboard"
