@@ -6,7 +6,7 @@ import {
     Navigate,
     useLocation
 } from 'react-router-dom';
-import { Toaster, toast } from 'react-hot-toast';
+import { Toaster } from 'react-hot-toast';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -131,6 +131,11 @@ const App = () => {
         return children;
     };
 
+    const handleLogoutApp = () => {
+        setIsAuthenticated(false);
+        setUserRole(null);
+    };
+
     if (isLoading) {
         return (
             <div className="flex items-center justify-center min-h-screen">
@@ -148,6 +153,7 @@ const App = () => {
                     <Navbar
                         isAuthenticated={isAuthenticated}
                         userRole={userRole}
+                        onLogout={handleLogoutApp}
                     />
                 )}
                 <div className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">

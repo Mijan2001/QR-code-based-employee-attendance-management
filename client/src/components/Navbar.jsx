@@ -4,12 +4,15 @@ import { FaUserCog, FaHome, FaUser, FaSignOutAlt } from 'react-icons/fa';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
-const Navbar = ({ isAuthenticated, userRole }) => {
+const Navbar = ({ isAuthenticated, userRole, onLogout }) => {
     const navigate = useNavigate();
 
     const handleLogout = () => {
         sessionStorage.removeItem('token');
         sessionStorage.removeItem('user');
+        if (onLogout) {
+            onLogout();
+        }
         toast.success('Logged out successfully!');
         navigate('/');
     };
