@@ -164,7 +164,7 @@ const App = () => {
                                     <Navigate
                                         to={
                                             userRole === 'admin'
-                                                ? '/admin-dashboard'
+                                                ? '/admin-page'
                                                 : '/'
                                         }
                                         replace
