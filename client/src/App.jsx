@@ -170,19 +170,20 @@ const App = () => {
                                         replace
                                     />
                                 ) : (
-                                    (() => {
-                                        const fromQR =
-                                            sessionStorage.getItem('fromQR');
-                                        if (fromQR === 'true') {
-                                            sessionStorage.removeItem('fromQR'); // Clear flag after use
-                                            return <Login />;
-                                        } else {
-                                            toast.error(
-                                                'Please scan the QR code to access the login page.'
-                                            );
-                                            return <Navigate to="/" replace />;
-                                        }
-                                    })()
+                                    <Login />
+                                    // (() => {
+                                    //     const fromQR =
+                                    //         sessionStorage.getItem('fromQR');
+                                    //     if (fromQR === 'true') {
+                                    //         sessionStorage.removeItem('fromQR'); // Clear flag after use
+                                    //         return <Login />;
+                                    //     } else {
+                                    //         toast.error(
+                                    //             'Please scan the QR code to access the login page.'
+                                    //         );
+                                    //         return <Navigate to="/" replace />;
+                                    //     }
+                                    // })()
                                 )
                             }
                         />
