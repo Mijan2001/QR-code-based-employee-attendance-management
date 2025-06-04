@@ -20,51 +20,56 @@ const Navbar = ({ isAuthenticated, userRole, onLogout }) => {
     if (!isAuthenticated) return null;
 
     return (
-        <nav className="bg-white shadow-lg">
-            <div className="max-w-7xl mx-auto px-4">
-                <div className="flex justify-between h-16">
-                    <div className="flex items-center">
+        <nav className="bg-white shadow-md sticky top-0 z-50">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="flex justify-between items-center h-16">
+                    <div className="flex-shrink-0">
                         <Link
                             to="/"
-                            className="text-xl font-bold text-gray-800"
+                            className="text-2xl font-bold text-indigo-600 hover:text-indigo-700 transition duration-300"
                         >
-                            Employee Management
+                            Employee<span className="text-gray-800">Hub</span>
                         </Link>
                     </div>
-                    <div className="flex items-center space-x-4">
+                    <div className="hidden md:flex items-center space-x-6">
                         {userRole === 'admin' ? (
                             <Link
                                 to="/admin-page"
-                                className="flex items-center px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50"
+                                className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-white hover:bg-indigo-600 rounded-md transition duration-300 text-sm font-medium"
                             >
-                                <FaUserCog className="mr-2" />
+                                <FaUserCog />
                                 Admin Dashboard
                             </Link>
                         ) : (
                             <>
                                 <Link
                                     to="/"
-                                    className="flex items-center px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50"
+                                    className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-white hover:bg-indigo-600 rounded-md transition duration-300 text-sm font-medium"
                                 >
-                                    <FaHome className="mr-2" />
+                                    <FaHome />
                                     Home
                                 </Link>
                                 <Link
                                     to="/profile"
-                                    className="flex items-center px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50"
+                                    className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-white hover:bg-indigo-600 rounded-md transition duration-300 text-sm font-medium"
                                 >
-                                    <FaUser className="mr-2" />
+                                    <FaUser />
                                     Profile
                                 </Link>
                             </>
                         )}
                         <button
                             onClick={handleLogout}
-                            className="flex items-center px-3 py-2 rounded-md text-sm font-medium text-red-600 hover:text-red-700 hover:bg-red-50"
+                            className="flex items-center gap-2 px-4 py-2 text-red-600 hover:text-white hover:bg-red-500 rounded-md transition duration-300 text-sm font-medium"
                         >
-                            <FaSignOutAlt className="mr-2" />
+                            <FaSignOutAlt />
                             Logout
                         </button>
+                    </div>
+
+                    {/* Mobile Menu Placeholder (optional hamburger) */}
+                    <div className="md:hidden">
+                        {/* You can add a mobile menu toggle here if needed */}
                     </div>
                 </div>
             </div>
