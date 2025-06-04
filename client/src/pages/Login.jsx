@@ -6,36 +6,23 @@ import 'react-toastify/dist/ReactToastify.css';
 import moment from 'moment';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import {
+    getCheckRegistration,
+    getFetchEmployeeData,
+    postHandleCheckIn,
+    postHandleCheckOut,
+    postHandleLoginAdmin
+} from '../utils/apiCall';
+import ShowDialogModal from '../components/ShowDialogModal';
 
 const URL = import.meta.env.VITE_API_URL;
 // const URL = 'https://att-emp.onrender.com';
 // const URL = 'http://localhost:5000';
 console.log('login.jsx url  == ', URL);
 
-// Create axios instance with default config
-const api = axios.create({
-    baseURL: URL,
-    headers: {
-        'Content-Type': 'application/json'
-    }
-});
-
-// Add request interceptor to add token to requests
-api.interceptors.request.use(
-    config => {
-        const token = sessionStorage.getItem('token');
-        if (token) {
-            config.headers.Authorization = `Bearer ${token}`;
-        }
-        return config;
-    },
-    error => {
-        return Promise.reject(error);
-    }
-);
-
 const Login = () => {
     const navigate = useNavigate();
+
     const [isLoading, setIsLoading] = useState(false);
     const [formData, setFormData] = useState({
         name: '',
@@ -46,31 +33,35 @@ const Login = () => {
     const [showDialog, setShowDialog] = useState(false);
     const [employeeData, setEmployeeData] = useState(null);
     const [isCheckedIn, setIsCheckedIn] = useState(false);
+    const [attendanceData, setAttendanceData] = useState([]);
+
+    console.log('attendanceData == ', attendanceData);
+    console.log('employeeData == ', employeeData);
+
+    const checkRegistration = async () => {
+        if (formData.employeeId.trim()) {
+            try {
+                const response = await getCheckRegistration(formData);
+                // console.log('login.jsx response : ', response.json());
+                setIsRegistered(response.data.isRegistered);
+                setIsAdmin(response.data.isAdmin);
+
+                if (response.data.isRegistered && !response.data.isAdmin) {
+                    // Automatically fetch employee data if registered and not admin
+                    await fetchEmployeeData(formData.employeeId.trim());
+                }
+            } catch (error) {
+                console.error('Registration check error:', error);
+            }
+        }
+    };
 
     useEffect(() => {
-        const checkRegistration = async () => {
-            if (formData.employeeId.trim()) {
-                try {
-                    const response = await api.get(
-                        `/api/auth/check-registration/${formData.employeeId.trim()}`
-                    );
-                    // console.log('login.jsx response : ', response.json());
-                    setIsRegistered(response.data.isRegistered);
-                    setIsAdmin(response.data.isAdmin);
-
-                    if (response.data.isRegistered && !response.data.isAdmin) {
-                        // Automatically fetch employee data if registered and not admin
-                        await fetchEmployeeData(formData.employeeId.trim());
-                    }
-                } catch (error) {
-                    console.error('Registration check error:', error);
-                }
-            }
-        };
+        checkRegistration();
 
         const timeoutId = setTimeout(checkRegistration, 500);
         return () => clearTimeout(timeoutId);
-    }, [formData.employeeId]);
+    }, [formData.employeeId, isCheckedIn]);
 
     useEffect(() => {
         console.log('--- useEffect [employeeData] triggered ---');
@@ -120,11 +111,11 @@ const Login = () => {
 
     const fetchEmployeeData = async employeeId => {
         try {
-            const response = await api.get(
-                `/api/attendance/employee/${employeeId}`
-            );
+            const response = await getFetchEmployeeData(employeeId);
             if (response.data.success) {
+                console.log('fetchemployeedata === ', response);
                 setEmployeeData(response.data.data);
+                setAttendanceData(response.data.data.attendance);
             }
         } catch (error) {
             console.error('Error fetching employee data:', error);
@@ -140,9 +131,7 @@ const Login = () => {
 
         setIsLoading(true);
         try {
-            const response = await api.post('/api/auth/login/admin', {
-                employeeId: formData.employeeId.trim()
-            });
+            const response = await postHandleLoginAdmin(formData);
             console.log('Login.jsx check admin : ', response);
 
             if (response.data.success) {
@@ -186,17 +175,16 @@ const Login = () => {
 
         setIsLoading(true);
         try {
-            const response = await api.post('/api/auth/check-in', {
-                name: formData.name,
-                employeeId: formData.employeeId.trim()
-            });
+            const response = await postHandleCheckIn(formData);
 
-            console.log('Check-in response : ', response);
+            console.log('Check-in response :==== ', response);
 
             if (response.data.success) {
                 toast.success('Check-in successful!');
                 await fetchEmployeeData(formData.employeeId.trim());
                 setShowDialog(true);
+                setIsLoading(false);
+                checkRegistration();
             }
         } catch (error) {
             console.error('Check-in error:', error);
@@ -217,10 +205,7 @@ const Login = () => {
 
         setIsLoading(true);
         try {
-            const response = await api.post('/api/auth/check-out', {
-                name: formData.name,
-                employeeId: formData.employeeId.trim()
-            });
+            const response = await postHandleCheckOut(formData);
 
             console.log('Check-out response : ', response);
 
@@ -228,6 +213,8 @@ const Login = () => {
                 toast.success('Check-out successful!');
                 await fetchEmployeeData(formData.employeeId.trim());
                 setShowDialog(true);
+                setIsLoading(false);
+                checkRegistration();
             }
         } catch (error) {
             console.error('Check-out error:', error);
@@ -240,16 +227,29 @@ const Login = () => {
         }
     };
 
-    const calculateTotalHours = () => {
-        if (!employeeData || !employeeData.timesheets) return '0.00';
-        return employeeData.timesheets
+    const calculateTotalHours = attendance => {
+        if (!Array.isArray(attendance)) return '0.00';
+        return attendance
+            .slice(-14)
             .reduce((sum, day) => sum + (day.hours || 0), 0)
             .toFixed(2);
     };
 
-    const todayTimesheet = employeeData?.timesheets.find(ts =>
-        moment(ts.date).isSame(moment(), 'day')
-    );
+    const handleCloseDialog = () => {
+        setShowDialog(false);
+        navigate('/');
+    };
+
+    // const calculateTotalHours = () => {
+    //     if (!employeeData || !employeeData.timesheets) return '0.00';
+    //     return employeeData.timesheets
+    //         .reduce((sum, day) => sum + (day.hours || 0), 0)
+    //         .toFixed(2);
+    // };
+
+    // const todayTimesheet = employeeData?.timesheets.find(ts =>
+    //     moment(ts.date).isSame(moment(), 'day')
+    // );
 
     return (
         <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-2  sm:px-6 lg:px-8">
@@ -361,50 +361,15 @@ const Login = () => {
                         </button>
                     </p>
 
-                    {showDialog && employeeData && (
-                        <div className="mt-6 bg-blue-50 p-4 rounded-md shadow-inner">
-                            <h3 className="text-lg font-semibold text-blue-800 mb-2">
-                                Attendance Summary for {employeeData.name}
-                            </h3>
-                            <p className="text-sm text-blue-700">
-                                Employee ID: {employeeData.employeeId}
-                            </p>
-                            {todayTimesheet && (
-                                <div className="mt-2 text-sm text-blue-700">
-                                    <p>Date: {todayTimesheet.date}</p>
-                                    {todayTimesheet.checkIn.map(
-                                        (checkInTime, index) => (
-                                            <p key={index}>
-                                                Check In: {checkInTime}
-                                                {todayTimesheet.checkOut[
-                                                    index
-                                                ] &&
-                                                    ` | Check Out: ${todayTimesheet.checkOut[index]}`}
-                                            </p>
-                                        )
-                                    )}
-                                    {todayTimesheet.hours > 0 && (
-                                        <p>
-                                            Total Hours for Today:{' '}
-                                            {todayTimesheet.hours}
-                                        </p>
-                                    )}
-                                </div>
-                            )}
-                            <p className="text-sm text-blue-700 mt-2">
-                                Total hours (all timesheets):{' '}
-                                <span className="font-bold">
-                                    {calculateTotalHours()}
-                                </span>
-                            </p>
-                            <button
-                                onClick={() => setShowDialog(false)}
-                                className="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline"
-                            >
-                                Close
-                            </button>
-                        </div>
-                    )}
+                    {/* show mobile dialog ==============================  */}
+                    <ShowDialogModal
+                        employeeData={employeeData}
+                        showDialog={showDialog}
+                        setShowDialog={setShowDialog}
+                        attendanceData={attendanceData}
+                        calculateTotalHours={calculateTotalHours}
+                        handleCloseDialog={handleCloseDialog}
+                    />
                 </div>
             </div>
             <Footer />
