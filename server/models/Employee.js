@@ -32,10 +32,7 @@ const timesheetSchema = new mongoose.Schema(
             type: String,
             default: ''
         },
-        // ph: {
-        //     type: Number, // This will be overridden virtually if day === "SAT"
-        //     default: 0
-        // },
+
         allow: {
             type: Number,
             default: 0

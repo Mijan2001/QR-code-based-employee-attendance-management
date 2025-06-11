@@ -4,62 +4,62 @@ const Employee = require('../models/Employee');
 const moment = require('moment');
 const mongoose = require('mongoose');
 
-// Handle check-in/check-out
-router.post('/', async (req, res) => {
-    try {
-        const { name, mobileNumber, type, timestamp } = req.body;
+// // Handle check-in/check-out
+// router.post('/', async (req, res) => {
+//     try {
+//         const { name, mobileNumber, type, timestamp } = req.body;
 
-        if (!name || !mobileNumber || !type) {
-            return res.status(400).json({
-                success: false,
-                message: 'Name, mobile number, and type are required'
-            });
-        }
+//         if (!name || !mobileNumber || !type) {
+//             return res.status(400).json({
+//                 success: false,
+//                 message: 'Name, mobile number, and type are required'
+//             });
+//         }
 
-        let employee = await Employee.findOne({ mobileNumber });
+//         let employee = await Employee.findOne({ mobileNumber });
 
-        if (!employee) {
-            // Check if this is an admin user
-            const adminEmployee = await Employee.findOne({
-                mobileNumber,
-                isAdmin: true
-            });
+//         if (!employee) {
+//             // Check if this is an admin user
+//             const adminEmployee = await Employee.findOne({
+//                 mobileNumber,
+//                 isAdmin: true
+//             });
 
-            employee = new Employee({
-                name,
-                mobileNumber,
-                isAdmin: adminEmployee ? true : false,
-                attendance: []
-            });
-        }
+//             employee = new Employee({
+//                 name,
+//                 mobileNumber,
+//                 isAdmin: adminEmployee ? true : false,
+//                 attendance: []
+//             });
+//         }
 
-        employee.attendance.push({
-            type,
-            timestamp: timestamp || new Date()
-        });
+//         employee.attendance.push({
+//             type,
+//             timestamp: timestamp || new Date()
+//         });
 
-        await employee.save();
+//         await employee.save();
 
-        res.json({
-            success: true,
-            message: `${
-                type === 'check-in' ? 'Check-in' : 'Check-out'
-            } successful`,
-            isAdmin: employee.isAdmin || false,
-            data: {
-                name: employee.name,
-                mobileNumber: employee.mobileNumber,
-                isAdmin: employee.isAdmin || false
-            }
-        });
-    } catch (error) {
-        console.error('Attendance Error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error processing attendance'
-        });
-    }
-});
+//         res.json({
+//             success: true,
+//             message: `${
+//                 type === 'check-in' ? 'Check-in' : 'Check-out'
+//             } successful`,
+//             isAdmin: employee.isAdmin || false,
+//             data: {
+//                 name: employee.name,
+//                 mobileNumber: employee.mobileNumber,
+//                 isAdmin: employee.isAdmin || false
+//             }
+//         });
+//     } catch (error) {
+//         console.error('Attendance Error:', error);
+//         res.status(500).json({
+//             success: false,
+//             message: 'Error processing attendance'
+//         });
+//     }
+// });
 
 // Check In
 router.post('/check-in', async (req, res) => {
@@ -109,6 +109,86 @@ router.post('/check-in', async (req, res) => {
         });
     }
 });
+
+// new code ============
+
+// POST /api/check-in
+// router.post('/check-in', async (req, res) => {
+//     try {
+//         const { name, employeeId } = req.body;
+
+//         if (!name || !employeeId) {
+//             return res.status(400).json({
+//                 success: false,
+//                 message: 'Name and Employee ID are required'
+//             });
+//         }
+
+//         // Find the employee
+//         const employee = await Employee.findOne({ name, employeeId });
+//         if (!employee) {
+//             return res.status(404).json({
+//                 success: false,
+//                 message: 'Employee not found'
+//             });
+//         }
+
+//         const today = moment().format('YYYY-MM-DD');
+//         const day = moment().format('ddd').toUpperCase(); // 'MON', 'TUE', etc.
+
+//         // Find today's timesheet
+//         let tsIndex = employee.timesheets.findIndex(ts => ts.date === today);
+
+//         // If no timesheet for today, create one
+//         if (tsIndex === -1) {
+//             employee.timesheets.push({
+//                 date: today,
+//                 day: day,
+//                 checkIn: [],
+//                 checkOut: [],
+//                 lunch: '',
+//                 weekend: '',
+//                 allow: 0,
+//                 pl: 0,
+//                 al: 0,
+//                 comments: ''
+//             });
+//             tsIndex = employee.timesheets.length - 1;
+//         }
+
+//         const todayTimesheet = employee.timesheets[tsIndex];
+
+//         // Prevent multiple check-ins
+//         if (todayTimesheet.checkIn.length > 0) {
+//             return res.status(400).json({
+//                 success: false,
+//                 message: 'Already checked in today'
+//             });
+//         }
+
+//         const nowTime = moment().format('HH:mm:ss');
+
+//         // Push check-in time
+//         todayTimesheet.checkIn.push(nowTime);
+
+//         // Notify Mongoose of manual array update
+//         employee.markModified('timesheets');
+
+//         await employee.save();
+
+//         return res.status(200).json({
+//             success: true,
+//             message: 'Check-in successful',
+//             checkInTime: nowTime
+//         });
+//     } catch (error) {
+//         console.error('Check-in error:', error);
+//         return res.status(500).json({
+//             success: false,
+//             message: 'Internal server error during check-in'
+//         });
+//     }
+// });
 
 // Check Out
 router.post('/check-out', async (req, res) => {

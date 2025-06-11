@@ -371,6 +371,10 @@ router.post('/check-in', async (req, res) => {
         const today = moment().format('YYYY-MM-DD');
         let timesheet = employee.timesheets.find(ts => ts.date === today);
 
+        console.log('today = ', today);
+        console.log('timesheet = ', timesheet);
+        console.log('time ==', moment().format('HH:mm:ss'));
+
         if (!timesheet) {
             timesheet = {
                 date: today,
@@ -385,18 +389,20 @@ router.post('/check-in', async (req, res) => {
                 al: 0,
                 comments: ''
             };
+
+            // Check if there's an open check-in
+            if (timesheet.checkIn.length > timesheet.checkOut.length) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Already checked in. Please check out first.'
+                });
+            }
+
+            const currentTime = moment().format('HH:mm:ss');
+
+            timesheet.checkIn.push(currentTime);
             employee.timesheets.push(timesheet);
         }
-
-        // Check if there's an open check-in
-        if (timesheet.checkIn.length > timesheet.checkOut.length) {
-            return res.status(400).json({
-                success: false,
-                message: 'Already checked in. Please check out first.'
-            });
-        }
-
-        timesheet.checkIn.push(moment().format('HH:mm:ss'));
 
         await employee.save();
 

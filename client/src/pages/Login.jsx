@@ -279,7 +279,7 @@ const Login = () => {
                                 value={formData.name}
                                 onChange={handleChange}
                                 className="mt-1 w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                                placeholder="John Doe"
+                                placeholder="Enter Employee Name"
                             />
                         </div>
 
@@ -298,7 +298,7 @@ const Login = () => {
                                 value={formData.employeeId}
                                 onChange={handleChange}
                                 className="mt-1 w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                                placeholder="EMP12345"
+                                placeholder="Enter Employee ID"
                             />
                         </div>
 
@@ -327,7 +327,9 @@ const Login = () => {
                                             : ''
                                     }`}
                                 >
-                                    {isLoading ? 'Processing...' : 'Check In'}
+                                    {isLoading && !isCheckedIn
+                                        ? 'Processing...'
+                                        : 'Check In'}
                                 </button>
                                 <button
                                     type="button"
@@ -339,7 +341,9 @@ const Login = () => {
                                             : ''
                                     }`}
                                 >
-                                    {isLoading ? 'Processing...' : 'Check Out'}
+                                    {isLoading && isCheckedIn
+                                        ? 'Processing...'
+                                        : 'Check Out'}
                                 </button>
                             </div>
                         ) : (
