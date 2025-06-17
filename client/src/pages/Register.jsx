@@ -146,33 +146,33 @@ const Register = () => {
                     <div className="bg-white py-8 px-6 border-2 border-gray-300/80 shadow-lg sm:rounded-xl sm:px-10">
                         {/* Tabs */}
                         <div className="flex border-b mb-6">
-                            {adminCount > 0 && (
-                                <button
-                                    className={`flex-1 py-3 text-center font-semibold transition-colors duration-300 ${
-                                        activeTab === 'employee'
-                                            ? 'border-b-4 border-blue-600 text-blue-600'
-                                            : 'text-gray-400 hover:text-blue-500'
-                                    }`}
-                                    onClick={() => setActiveTab('employee')}
-                                    type="button"
-                                >
-                                    Employee Register
-                                </button>
-                            )}
+                            {/* {adminCount > 0 && ( */}
+                            <button
+                                className={`flex-1 py-3 text-center font-semibold transition-colors duration-300 ${
+                                    activeTab === 'employee'
+                                        ? 'border-b-4 border-blue-600 text-blue-600'
+                                        : 'text-gray-400 hover:text-blue-500'
+                                }`}
+                                onClick={() => setActiveTab('employee')}
+                                type="button"
+                            >
+                                Employee Register
+                            </button>
+                            {/* )} */}
 
-                            {adminCount == 0 && (
-                                <button
-                                    className={`flex-1 py-3 text-center font-semibold transition-colors duration-300 ${
-                                        activeTab === 'admin'
-                                            ? 'border-b-4 border-blue-600 text-blue-600'
-                                            : 'text-gray-400 hover:text-blue-500'
-                                    }`}
-                                    onClick={() => setActiveTab('admin')}
-                                    type="button"
-                                >
-                                    Admin Register
-                                </button>
-                            )}
+                            {/* {adminCount == 0 && ( */}
+                            <button
+                                className={`flex-1 py-3 text-center font-semibold transition-colors duration-300 ${
+                                    activeTab === 'admin'
+                                        ? 'border-b-4 border-blue-600 text-blue-600'
+                                        : 'text-gray-400 hover:text-blue-500'
+                                }`}
+                                onClick={() => setActiveTab('admin')}
+                                type="button"
+                            >
+                                Admin Register
+                            </button>
+                            {/*  )} */}
                         </div>
 
                         <form className="space-y-2" onSubmit={handleSubmit}>
@@ -195,7 +195,7 @@ const Register = () => {
                                 />
                             </div>
 
-                            {adminCount > 0 && (
+                            {activeTab === 'employee' && (
                                 <div>
                                     <label
                                         htmlFor="employeeId"

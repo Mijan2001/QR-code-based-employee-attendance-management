@@ -268,7 +268,7 @@ const Login = () => {
                                 htmlFor="employeeId"
                                 className="block text-sm font-medium text-gray-700"
                             >
-                                Employee ID
+                                Employee ID/Email
                             </label>
                             <input
                                 id="employeeId"
@@ -278,7 +278,7 @@ const Login = () => {
                                 value={formData.employeeId}
                                 onChange={handleChange}
                                 className="mt-1 w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                                placeholder="Enter Employee ID"
+                                placeholder="Enter Employee ID or Email"
                             />
                         </div>
 
