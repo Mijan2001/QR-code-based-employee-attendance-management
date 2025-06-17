@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
 import { toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import moment from 'moment';
@@ -227,29 +226,10 @@ const Login = () => {
         }
     };
 
-    const calculateTotalHours = attendance => {
-        if (!Array.isArray(attendance)) return '0.00';
-        return attendance
-            .slice(-14)
-            .reduce((sum, day) => sum + (day.hours || 0), 0)
-            .toFixed(2);
-    };
-
     const handleCloseDialog = () => {
         setShowDialog(false);
         navigate('/');
     };
-
-    // const calculateTotalHours = () => {
-    //     if (!employeeData || !employeeData.timesheets) return '0.00';
-    //     return employeeData.timesheets
-    //         .reduce((sum, day) => sum + (day.hours || 0), 0)
-    //         .toFixed(2);
-    // };
-
-    // const todayTimesheet = employeeData?.timesheets.find(ts =>
-    //     moment(ts.date).isSame(moment(), 'day')
-    // );
 
     return (
         <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-2  sm:px-6 lg:px-8">
@@ -369,9 +349,6 @@ const Login = () => {
                     <ShowDialogModal
                         employeeData={employeeData}
                         showDialog={showDialog}
-                        setShowDialog={setShowDialog}
-                        attendanceData={attendanceData}
-                        calculateTotalHours={calculateTotalHours}
                         handleCloseDialog={handleCloseDialog}
                     />
                 </div>

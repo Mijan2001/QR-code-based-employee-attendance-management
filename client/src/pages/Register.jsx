@@ -5,6 +5,8 @@ import { toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Footer from '../components/Footer';
 import Header from '../components/Header';
+import { useEffect } from 'react';
+
 const URL = import.meta.env.VITE_API_URL;
 // Create axios instance with default config
 const api = axios.create({
@@ -17,14 +19,38 @@ const api = axios.create({
 
 const Register = () => {
     const navigate = useNavigate();
+    const [adminCount, setAdminCount] = useState(0);
     const [isLoading, setIsLoading] = useState(false);
     const [activeTab, setActiveTab] = useState('employee');
     const [formData, setFormData] = useState({
         name: '',
         employeeId: '',
+        mobileNo: '',
         email: '',
         address: ''
     });
+
+    const checkRegistrationForAdmin = async () => {
+        try {
+            const response = await api.get(
+                '/api/auth/check-registration/admin'
+            );
+            console.log('login.jsx response : ', response);
+
+            setAdminCount(response?.data?.count);
+        } catch (error) {
+            console.error('Registration check error:', error);
+        }
+    };
+
+    useEffect(() => {
+        checkRegistrationForAdmin();
+
+        // setTimeout(checkRegistrationForAdmin, 500);
+        // return () => clearTimeout(timeoutId);
+    }, []);
+
+    console.log('first isAdmin--', adminCount);
 
     const handleChange = e => {
         setFormData({
@@ -38,8 +64,9 @@ const Register = () => {
             toast.error('Name is required');
             return false;
         }
-        if (!formData.employeeId.trim()) {
-            toast.error('Employee ID is required');
+
+        if (!formData.mobileNo.trim()) {
+            toast.error('Mobile number is required');
             return false;
         }
         if (!formData.email.trim()) {
@@ -75,12 +102,13 @@ const Register = () => {
 
             const data = {
                 name: formData.name.trim(),
-                employeeId: formData.employeeId.trim(),
-                email: formData.email.trim().toLowerCase()
+                mobileNo: formData.mobileNo.trim(),
+                email: formData.email.trim().toLowerCase(),
+                address: formData.address.trim()
             };
 
-            if (activeTab === 'admin') {
-                data.address = formData.address.trim();
+            if (activeTab === 'employee') {
+                data.employeeId = formData.employeeId.trim();
             }
 
             const response = await api.post(endpoint, data);
@@ -118,28 +146,33 @@ const Register = () => {
                     <div className="bg-white py-8 px-6 border-2 border-gray-300/80 shadow-lg sm:rounded-xl sm:px-10">
                         {/* Tabs */}
                         <div className="flex border-b mb-6">
-                            <button
-                                className={`flex-1 py-3 text-center font-semibold transition-colors duration-300 ${
-                                    activeTab === 'employee'
-                                        ? 'border-b-4 border-blue-600 text-blue-600'
-                                        : 'text-gray-400 hover:text-blue-500'
-                                }`}
-                                onClick={() => setActiveTab('employee')}
-                                type="button"
-                            >
-                                Employee Register
-                            </button>
-                            <button
-                                className={`flex-1 py-3 text-center font-semibold transition-colors duration-300 ${
-                                    activeTab === 'admin'
-                                        ? 'border-b-4 border-blue-600 text-blue-600'
-                                        : 'text-gray-400 hover:text-blue-500'
-                                }`}
-                                onClick={() => setActiveTab('admin')}
-                                type="button"
-                            >
-                                Admin Register
-                            </button>
+                            {adminCount > 0 && (
+                                <button
+                                    className={`flex-1 py-3 text-center font-semibold transition-colors duration-300 ${
+                                        activeTab === 'employee'
+                                            ? 'border-b-4 border-blue-600 text-blue-600'
+                                            : 'text-gray-400 hover:text-blue-500'
+                                    }`}
+                                    onClick={() => setActiveTab('employee')}
+                                    type="button"
+                                >
+                                    Employee Register
+                                </button>
+                            )}
+
+                            {adminCount == 0 && (
+                                <button
+                                    className={`flex-1 py-3 text-center font-semibold transition-colors duration-300 ${
+                                        activeTab === 'admin'
+                                            ? 'border-b-4 border-blue-600 text-blue-600'
+                                            : 'text-gray-400 hover:text-blue-500'
+                                    }`}
+                                    onClick={() => setActiveTab('admin')}
+                                    type="button"
+                                >
+                                    Admin Register
+                                </button>
+                            )}
                         </div>
 
                         <form className="space-y-2" onSubmit={handleSubmit}>
@@ -162,22 +195,44 @@ const Register = () => {
                                 />
                             </div>
 
+                            {adminCount > 0 && (
+                                <div>
+                                    <label
+                                        htmlFor="employeeId"
+                                        className="block text-sm font-medium text-gray-700"
+                                    >
+                                        Employee ID
+                                    </label>
+
+                                    <input
+                                        id="employeeId"
+                                        name="employeeId"
+                                        type="text"
+                                        required
+                                        value={formData.employeeId}
+                                        onChange={handleChange}
+                                        placeholder="Enter your employee ID"
+                                        className="mt-1 block w-full rounded-lg border border-gray-300 px-4 py-3 placeholder-gray-400 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                                    />
+                                </div>
+                            )}
+
                             <div>
                                 <label
-                                    htmlFor="employeeId"
+                                    htmlFor="mobileNo"
                                     className="block text-sm font-medium text-gray-700"
                                 >
-                                    Employee ID
+                                    Mobile No
                                 </label>
 
                                 <input
-                                    id="employeeId"
-                                    name="employeeId"
+                                    id="mobileNo"
+                                    name="mobileNo"
                                     type="text"
                                     required
-                                    value={formData.employeeId}
+                                    value={formData.mobileNo}
                                     onChange={handleChange}
-                                    placeholder="Enter your employee ID"
+                                    placeholder="Enter your mobile No"
                                     className="mt-1 block w-full rounded-lg border border-gray-300 px-4 py-3 placeholder-gray-400 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                                 />
                             </div>
@@ -201,26 +256,25 @@ const Register = () => {
                                 />
                             </div>
 
-                            {activeTab === 'admin' && (
-                                <div>
-                                    <label
-                                        htmlFor="address"
-                                        className="block text-sm font-medium text-gray-700"
-                                    >
-                                        Address
-                                    </label>
-                                    <textarea
-                                        id="address"
-                                        name="address"
-                                        required
-                                        value={formData.address}
-                                        onChange={handleChange}
-                                        rows={3}
-                                        placeholder="Enter your address"
-                                        className="mt-1 block w-full rounded-lg border border-gray-300 px-4 py-3 placeholder-gray-400 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none resize-none"
-                                    />
-                                </div>
-                            )}
+                            <div>
+                                <label
+                                    htmlFor="address"
+                                    className="block text-sm font-medium text-gray-700"
+                                >
+                                    Address
+                                </label>
+
+                                <input
+                                    id="address"
+                                    name="address"
+                                    type="text"
+                                    required
+                                    value={formData.address}
+                                    onChange={handleChange}
+                                    placeholder="Enter your address"
+                                    className="mt-1 block w-full rounded-lg border border-gray-300 px-4 py-3 placeholder-gray-400 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                                />
+                            </div>
 
                             <div>
                                 <button

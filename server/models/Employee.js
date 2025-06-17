@@ -132,6 +132,18 @@ const employeeSchema = new mongoose.Schema({
             'Please enter a valid email'
         ]
     },
+    address: {
+        type: String,
+        required: [true, 'Address is required'],
+        trim: true
+    },
+    mobileNo: {
+        type: String,
+        required: [true, 'Mobile number is required'],
+        unique: true,
+        trim: true
+        // match: [/^\d{11}$/, 'Please provide a valid 11-digit mobile number']
+    },
     timesheets: [timesheetSchema],
     createdAt: {
         type: Date,

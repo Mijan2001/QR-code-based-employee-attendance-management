@@ -1,13 +1,9 @@
 import React from 'react';
 import moment from 'moment';
-const ShowDialogModal = ({
-    employeeData,
-    showDialog,
-    setShowDialog,
-    attendanceData,
-    calculateTotalHours,
-    handleCloseDialog
-}) => {
+const ShowDialogModal = ({ employeeData, showDialog, handleCloseDialog }) => {
+    console.log('dialog ======= ', employeeData);
+
+    if (!showDialog || !employeeData) return null;
     return (
         <>
             {showDialog && employeeData && (
@@ -19,14 +15,14 @@ const ShowDialogModal = ({
                             </h3>
                             <button
                                 onClick={handleCloseDialog}
-                                className="text-gray-500 hover:text-gray-700"
+                                className="text-gray-500 hover:text-gray-700 font-bold text-xl rounded-full px-2 py-1 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-gray-300"
                             >
                                 ✕
                             </button>
                         </div>
 
                         <div className="space-y-2 text-sm text-gray-700">
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid font-bold grid-cols-2 gap-2">
                                 <div>
                                     <strong>Name:</strong> {employeeData.name}
                                 </div>
@@ -36,10 +32,6 @@ const ShowDialogModal = ({
                                 </div>
                                 <div>
                                     <strong>Email:</strong> {employeeData.email}
-                                </div>
-                                <div>
-                                    <strong>Last 14 Days:</strong>{' '}
-                                    {calculateTotalHours(attendanceData)} hours
                                 </div>
                             </div>
                         </div>

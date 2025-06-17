@@ -7,12 +7,19 @@ const adminSchema = new mongoose.Schema(
             required: [true, 'Name is required'],
             trim: true
         },
-        employeeId: {
+        mobileNo: {
             type: String,
-            required: [true, 'Employee ID is required'],
+            required: [true, 'Mobile number is required'],
             unique: true, // <-- Keep this
             trim: true
+            // match: [/^\d{11}$/, 'Please provide a valid 11-digit mobile number']
         },
+        // employeeId: {
+        //     type: String,
+        //     // required: [true, 'Employee ID is required'],
+        //     unique: true, // <-- Keep this
+        //     trim: true
+        // },
         isAdmin: {
             type: Boolean,
             default: false
@@ -38,10 +45,6 @@ const adminSchema = new mongoose.Schema(
         timestamps: true
     }
 );
-
-// ❌ Remove duplicate indexes
-// adminSchema.index({ employeeId: 1 });
-// adminSchema.index({ email: 1 });
 
 const Admin = mongoose.model('Admin', adminSchema);
 module.exports = Admin;

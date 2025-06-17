@@ -79,6 +79,11 @@ export const getCheckRegistration = async formData => {
     return response;
 };
 
+export const getCheckRegistrationForAdmin = async () => {
+    const response = await api.get('/api/auth/check-registration/admin');
+    return response;
+};
+
 export const getFetchEmployeeData = async employeeId => {
     const response = await api.get(`/api/attendance/employee/${employeeId}`);
     return response;

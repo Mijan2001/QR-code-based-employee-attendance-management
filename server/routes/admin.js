@@ -6,14 +6,14 @@ const Admin = require('../models/Admin');
 // Admin login
 router.post('/login', async (req, res) => {
     try {
-        const { name, mobileNumber } = req.body;
+        const { name, email } = req.body;
 
-        let admin = await Admin.findOne({ mobileNumber });
+        let admin = await Admin.findOne({ email });
 
         if (!admin) {
             admin = new Admin({
                 name,
-                mobileNumber
+                email
             });
             await admin.save();
         }
@@ -23,7 +23,7 @@ router.post('/login', async (req, res) => {
             message: 'Admin login successful',
             data: {
                 name: admin.name,
-                mobileNumber: admin.mobileNumber,
+                email: admin.email,
                 role: admin.role
             }
         });
